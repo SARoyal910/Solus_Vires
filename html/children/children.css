@@ -567,3 +567,8 @@ html.theme-plain .path.tools .path-icon {
 html.theme-plain .segmented button[aria-checked="true"] {
   color: #ffffff;
 }
+
+.tool[id],
+.tool h3[id] {
+  scroll-margin-top: 5rem;
+}

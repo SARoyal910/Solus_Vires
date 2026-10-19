@@ -175,7 +175,7 @@
     helpers: [
       "A parent", "A grandparent", "An aunt or uncle", "An older brother or sister", "A teacher", "A school counselor",
       "The school nurse", "A coach", "A doctor or nurse", "A neighbor you know well", "A friend's parent", "A faith leader",
-      "A librarian", "An after-school helper", "A police officer"
+      "A librarian", "An after-school helper"
     ],
     secrets: [
       { text: "Your family is planning a surprise party for your grandma.", kind: "surprise", why: "A surprise is told soon, and it makes someone happy. That is okay to keep for a little while." },
@@ -195,7 +195,7 @@
         choices: [
           { text: "Get in the middle to make them stop.", tone: "think", feedback: "It makes sense to want to stop it. But getting in the middle can get you hurt. It is not your job to stop grown-ups. Your job is to get yourself safe." },
           { text: "Go to my safe spot, and call 911 if someone gets hurt.", tone: "good", feedback: "Yes. A safe spot could be your room, a neighbor's house, or anywhere away from the shouting. If someone is hurt, call 911 and say your name and where you are." },
-          { text: "Hide, and never tell anyone about it.", tone: "okay", feedback: "Hiding to stay safe is smart. The second part is the hard one: telling a trusted grown-up later is how things can get better. It is not tattling." }
+          { text: "Hide, and keep it to myself.", tone: "think", feedback: "Hiding to stay safe is smart. Keeping it to yourself is the part to think about: telling a trusted grown-up later is how things can get better. It is not tattling." }
         ]
       },
       {

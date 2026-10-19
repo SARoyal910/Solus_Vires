@@ -37,9 +37,10 @@ deployment/rollback and grant-readiness documentation. Definition of done is in 
 | 6 | Four interactive tools (Feelings Explorer, Calm Corner, Trusted Adult, Safe Choices) | done |
 | 7 | Privacy page + home page + cross-links (safety, help-someone, resources) | done |
 | 8 | Node tests (content lint, page lint, site-wide link check) | done, 38/38 with the existing suites |
-| 9 | Browser tests (tools, zero storage, a11y, mobile, Quick Exit); probe/CSP lists; CI job | done, 70/70; `site_ui.mjs` 45/45 |
+| 9 | Browser tests (tools, zero storage, a11y, mobile, Quick Exit); probe/CSP lists; CI job | done, 77/77; `site_ui.mjs` 45/45 |
 | 10 | Full regression: backend 167/167 (ruff + pytest in Docker); nginx stack with the real CSP | backend done; nginx stack in progress |
-| 11 | Docs: `docs/CHILDREN_CENTER.md`, `docs/GRANT_READINESS.md`; README, PROGRESS, TODO, review packets | done except review packets |
+| 11 | Docs: `docs/CHILDREN_CENTER.md`, `docs/GRANT_READINESS.md`; README, PROGRESS, TODO, review packets | done |
+| 11b | Independent content/a11y review of the children pages; apply findings | done (19 findings applied, `docs/CHILDREN_CENTER.md`) |
 | 12 | Production blockers review and the final verified / not verified list | todo |
 
 ## Completed work
@@ -48,12 +49,16 @@ deployment/rollback and grant-readiness documentation. Definition of done is in 
 - 2026-10-19: `html/children/` (5 pages, `children.css`, `children-content.js`, `children.js`); "Children" in the primary nav of 20 English pages (the invite page keeps its minimal nav); home card; cross-links from Safety, Help someone, Resources; privacy statement updated (dated 2026-10-19).
 - 2026-10-19: `tests/web/children.test.mjs`, `tests/browser/children.mjs`, `tests/browser/static_server.mjs`; `/children/` in `scripts/probe_headers.sh` and `tests/browser/csp_clickthrough.mjs`; `children.mjs` added to the CI browser job.
 - 2026-10-19: `docs/CHILDREN_CENTER.md`, `docs/GRANT_READINESS.md`; README, PROGRESS, TODO updated.
+- 2026-10-19: independent review of the children pages (19 findings) applied: consent wording, 10-to-13 on-ramp, 911 promise, mandated-reporting accuracy, phone-history note, helper list, anchors, teens preselect, focus management, keyboard radio groups, single live regions, privacy wording, code-word consistency.
 - Working branch `children-center` created from `main`; nothing pushed, nothing deployed.
 
 ## Blockers
 
 - Docker Desktop was not running at session start; it was launched and the backend suite and preview now run.
   Browser suites can also run against `tests/browser/static_server.mjs` without Docker.
+- Docker Hub pulls hang on this Mac, so the pinned `python:3.12-slim` digest in `backend/Dockerfile` cannot be fetched
+  here. The local nginx-policy run uses a scratch override that builds from the cached base image instead (test
+  only; nothing in the repo changed). CI builds from the pinned digest as before.
 - Production deployment requires the owner (`scripts/deploy.sh` on the droplet). Not done in this sprint.
 
 ## Pre-existing production blockers (not introduced here, still open)

@@ -111,7 +111,19 @@ const attr = (page, sel, name, index = 0) => page.evaluate((s, n, i) => { const 
   check("feelings: chosen button is aria-pressed", (await attr(page, "#feel-grid .choice", "aria-pressed", 1)) === "true" && (await attr(page, "#feel-grid .choice", "aria-pressed", 0)) === "false");
   await click(page, "#feel-size button", 2);
   await sleep(100);
-  check("feelings: size adds a tip that points a big feeling to a grown-up", /Big feeling:.*grown-up/.test(await text(page, "#feel-detail")) && (await attr(page, "#feel-size button", "aria-checked", 2)) === "true");
+  check("feelings: size adds a live tip that points a big feeling to a grown-up, without re-rendering the card", /Big feeling:.*grown-up/.test(await text(page, "#feel-tip")) && (await attr(page, "#feel-size button", "aria-checked", 2)) === "true" && (await attr(page, "#feel-tip", "aria-live")) === "polite" && (await attr(page, "#feel-detail", "aria-live")) === null);
+  check("feelings: choosing a feeling moves focus to its heading", await page.evaluate(() => document.activeElement.tagName === "H3" && document.activeElement.closest("#feel-detail") !== null));
+  // Radio-group keyboard contract: one tab stop, arrows move and select.
+  await page.evaluate(() => document.querySelector('#feel-size button[aria-checked="true"]').focus());
+  await page.keyboard.press("ArrowLeft");
+  await sleep(50);
+  const radio = await page.evaluate(() => ({
+    checked: [...document.querySelectorAll("#feel-size button")].map((b) => b.getAttribute("aria-checked")),
+    tabbable: [...document.querySelectorAll("#feel-size button")].filter((b) => b.getAttribute("tabindex") === "0").length,
+    focused: document.activeElement.textContent,
+    tip: document.getElementById("feel-tip").textContent.slice(0, 14),
+  }));
+  check("feelings: arrow keys move and select within the size radio group, which has one tab stop", radio.checked.join() === "false,true,false" && radio.tabbable === 1 && radio.focused === "Medium" && radio.tip === "Medium feeling", JSON.stringify(radio));
 
   // Calm Corner
   check("calm: stage hidden until a tool is picked", await hidden(page, "#calm-stage"));
@@ -130,7 +142,8 @@ const attr = (page, sel, name, index = 0) => page.evaluate((s, n, i) => { const 
   await page.evaluate(() => [...document.querySelectorAll("#calm-controls .btn")].find((b) => b.textContent === "Next").click());
   await page.evaluate(() => [...document.querySelectorAll("#calm-controls .btn")].find((b) => b.textContent === "Next").click());
   await sleep(100);
-  check("calm: Spot it steps forward with Next", (await text(page, "#calm-status")) === "Step 3 of 6" && /3 sounds/.test(await text(page, "#calm-area .calm-prompt")), await text(page, "#calm-status"));
+  check("calm: Spot it steps forward with Next", /^Step 3 of 6\./.test(await text(page, "#calm-area .calm-prompt")) && /3 sounds/.test(await text(page, "#calm-area .calm-prompt")), await text(page, "#calm-area .calm-prompt"));
+  check("calm: picking a tool moved focus into its controls, and Start hands focus to Stop", await page.evaluate(() => document.activeElement.closest("#calm-controls") !== null));
   await click(page, "#calm-menu .choice", 3);
   await sleep(100);
   await click(page, "#calm-controls .btn.primary");
@@ -140,7 +153,8 @@ const attr = (page, sel, name, index = 0) => page.evaluate((s, n, i) => { const 
   const n1 = await text(page, "#calm-area .calm-count");
   check("calm: Count down counts 10, 9 on a timer", n0 === "10" && n1 === "9", `${n0} -> ${n1}`);
   await page.evaluate(() => [...document.querySelectorAll("#calm-controls .btn")].find((b) => b.textContent === "Pick another").click());
-  check("calm: Pick another hides the stage and clears the choice", (await hidden(page, "#calm-stage")) && (await page.evaluate(() => [...document.querySelectorAll("#calm-menu .choice")].every((b) => b.getAttribute("aria-pressed") === "false"))));
+  check("calm: Pick another hides the stage, clears the choice, and returns focus to the menu", (await hidden(page, "#calm-stage")) && (await page.evaluate(() => [...document.querySelectorAll("#calm-menu .choice")].every((b) => b.getAttribute("aria-pressed") === "false") && document.activeElement === document.querySelector("#calm-menu .choice"))));
+  check("calm: exactly one live region per exercise (the status line is not live)", (await attr(page, "#calm-status", "aria-live")) === null);
 
   // Trusted adult
   await click(page, "#trait-list .trait", 0);
@@ -163,7 +177,8 @@ const attr = (page, sel, name, index = 0) => page.evaluate((s, n, i) => { const 
   }
   check("secrets: sorting every statement ends with a summary and Start again", /All done/.test(await text(page, "#secret-sort .progress-text")) && /surprises/i.test(await text(page, "#secret-sort .scenario")));
   await page.evaluate(() => [...document.querySelectorAll("#secret-sort .btn")].find((b) => b.textContent === "Start again").click());
-  check("secrets: Start again returns to the first statement", (await text(page, "#secret-sort .progress-text")) === `1 of ${secretTotal}`);
+  check("secrets: Start again returns to the first statement and focuses the first choice", (await text(page, "#secret-sort .progress-text")) === `1 of ${secretTotal}` && (await page.evaluate(() => document.activeElement === document.querySelector("#secret-sort .choice"))));
+  check("secrets: the sorter is a named group", (await attr(page, "#secret-sort", "role")) === "group");
 
   // Safe Choices
   check("choices: starts on the kids set at scenario 1", (await text(page, "#scenario-progress")) === "Scenario 1 of 7" && (await attr(page, "#audience-switch button", "aria-checked", 0)) === "true");
@@ -189,7 +204,7 @@ const attr = (page, sel, name, index = 0) => page.evaluate((s, n, i) => { const 
   }
   check("choices: finishing the set shows the summary with love is respect, and Start over", /All done/.test(await text(page, "#scenario-progress")) && /LOVEIS/.test(await text(page, "#scenario-text")) && !(await hidden(page, "#scenario-actions .btn:not(.primary)")));
   await page.evaluate(() => [...document.querySelectorAll("#scenario-actions .btn")].find((b) => b.textContent === "Start over").click());
-  check("choices: Start over returns to scenario 1 of the same set", (await text(page, "#scenario-progress")) === `Scenario 1 of ${teensTotal}`);
+  check("choices: Start over returns to scenario 1 of the same set and focuses the first choice", (await text(page, "#scenario-progress")) === `Scenario 1 of ${teensTotal}` && (await page.evaluate(() => document.activeElement === document.querySelector("#scenario-choices .choice"))));
 
   // Nothing stored, nothing sent.
   const storage = await page.evaluate(async () => ({
@@ -236,6 +251,22 @@ const attr = (page, sel, name, index = 0) => page.evaluate((s, n, i) => { const 
   check("keyboard: the focused control has a visible focus ring", focusRing);
 
   check("no page errors or console errors while using the activities", errors.length === 0, errors.join("; "));
+  await ctx.close();
+}
+
+// --- 2b. The teens page's link opens Safe Choices on the teens set ---
+{
+  const { ctx, page } = await fresh();
+  await page.goto(`${BASE}/children/tools.html#safe-choices-teens`, { waitUntil: "load" });
+  const t = await page.evaluate(() => ({
+    progress: document.getElementById("scenario-progress").textContent,
+    audience: [...document.querySelectorAll("#audience-switch button")].map((b) => b.getAttribute("aria-checked")).join(),
+    text: document.getElementById("scenario-text").textContent.slice(0, 40),
+    stored: localStorage.length + sessionStorage.length,
+  }));
+  check("#safe-choices-teens preselects the teens set without storing anything", /of 9$/.test(t.progress) && t.audience === "false,true" && /partner/i.test(t.text) && t.stored === 0, JSON.stringify(t));
+  await page.evaluate(() => window.__childrenToolsReset());
+  check("…and the reset keeps the teens set while that anchor is in the URL", await page.evaluate(() => document.querySelectorAll("#audience-switch button")[1].getAttribute("aria-checked") === "true"));
   await ctx.close();
 }
 

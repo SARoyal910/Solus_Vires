@@ -145,7 +145,7 @@ test("pages: every children page has the shared header, Quick Exit, skip link, a
 
 test("pages: the activities page has the hooks children.js expects", () => {
   const html = read(new URL("tools.html", CHILDREN));
-  for (const id of ["feelings-explorer", "feel-grid", "feel-size", "feel-size-label", "feel-detail", "calm-corner", "calm-menu", "calm-stage", "calm-intro", "calm-area", "calm-controls", "calm-status", "trusted-adult", "trait-list", "helper-grid", "helper-status", "secret-sort", "safe-choices", "audience-label", "audience-switch", "scenario-progress", "scenario-text", "scenario-choices", "scenario-feedback", "scenario-actions"]) {
+  for (const id of ["feelings-explorer", "feel-grid", "feel-size", "feel-size-label", "feel-tip", "feel-detail", "calm-corner", "calm-menu", "calm-stage", "calm-intro", "calm-area", "calm-controls", "calm-status", "trusted-adult", "trait-list", "helper-grid", "helper-status", "secret-sort", "safe-choices", "audience-label", "audience-switch", "scenario-progress", "scenario-text", "scenario-choices", "scenario-feedback", "scenario-actions", "safe-choices-teens"]) {
     assert.ok(html.includes(`id="${id}"`), `tools.html missing #${id}`);
   }
   assert.ok(html.includes('<script src="/children/children-content.js"></script>') && html.includes('<script src="/children/children.js"></script>'));

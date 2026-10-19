@@ -45,11 +45,27 @@ already disclosed there.
 Checked by `tests/browser/children.mjs` on every children page: `lang`, one `h1`, no skipped heading levels,
 landmarks, a skip link as the first focusable element, every button and link named, decorative SVG hidden,
 focus ring at least 2 px, targets at least 24 × 24 px (2.5.8) with activity choices at least 44 px high, no
-sideways scroll at 360 px, keyboard operation (Tab/Space/Enter) of the activities, `aria-live` feedback,
-`aria-pressed`/`aria-checked`/`aria-expanded` state, reduced-motion respected, readable with JavaScript off
-(the activities page explains itself with `<noscript>`). Contrast comes from the site tokens (muted text on
+sideways scroll at 360 px, keyboard operation (Tab/Space/Enter, and arrow keys with a single tab stop in the
+radio-style switches), focus handed on whenever a control hides itself (Start/Stop, Next at the end, Start
+over, Pick another), one polite live region per activity, `aria-pressed`/`aria-checked`/`aria-expanded`
+state, reduced-motion respected, readable with JavaScript off (the activities page explains itself with
+`<noscript>`). Contrast comes from the site tokens (muted text on
 surface is about 7:1). **Not done:** a screen-reader walkthrough with VoiceOver or NVDA, and an automated
 axe run; both are listed under "Not verified".
+
+## Independent review (2026-10-19)
+
+A second reviewer (an AI agent given only the files, not the author's conclusions) read every children page
+and script for child safety, accuracy, accessibility, privacy and consistency. Nineteen findings, all
+applied the same day: a garbled consent sentence on the teens page; an on-ramp for 10-to-13-year-olds, since
+love is respect serves 14 to 24; "help will come" replaced with what 911 can actually promise; "most states"
+corrected to "every state" for mandated-reporting laws; a note that calls and texts show in a phone's
+history; police removed from the activity's helper list to match the kids page; a "keep it to myself" choice
+no longer labelled "a good start"; the secret-sorter link now lands on the sorter; the teens page's link
+opens the teens scenario set; focus management, a keyboard-operable radio group, a single live region per
+activity, flow content no longer inside `span`; the privacy line now mentions the plain-view switch; the
+caregivers' Notes pointer says it needs an account; the code word means the same thing on every page. This is
+not a substitute for the clinician and advocate reviews listed under "Not verified".
 
 ## Content sources
 
@@ -87,7 +103,7 @@ SV_NGINX_URL=https://localhost node tests/browser/csp_clickthrough.mjs   # under
 
 CI (`.github/workflows/ci.yml`) already runs the `web` job (`node --test tests/web/`), the `headers` job
 (probe + CSP click-through, which now include `/children/`), and the `browser` job (`site_ui.mjs`).
-`children.mjs` should be added to the `browser` job alongside `site_ui.mjs`; see `SPRINT_STATUS.md`.
+`children.mjs` runs in the `browser` job alongside `site_ui.mjs`.
 
 ## Deploying
 

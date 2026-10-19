@@ -6,6 +6,10 @@
 // on every pageshow (including back/forward cache restores), so nothing a
 // child taps outlives the page. No text inputs: every activity is tap-only.
 // Content comes from children-content.js; this file only renders it.
+//
+// Keyboard and screen readers: every control that hides itself hands focus to
+// the next sensible control, radio-style switches use a roving tabindex with
+// arrow keys, and each activity has exactly one polite live region.
 (function () {
   "use strict";
 
@@ -15,6 +19,9 @@
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var SVG = "http://www.w3.org/2000/svg";
   var resets = [];
+  // The only input read from the URL: the teens page links straight to its
+  // own Safe Choices set. Nothing is written back anywhere.
+  var wantTeens = window.location.hash === "#safe-choices-teens";
 
   // ---------- tiny DOM helpers ----------
 
@@ -50,6 +57,12 @@
         // older browsers: no scrolling, the content is still there
       }
     }
+  }
+
+  function focusOn(node) {
+    if (!node) return;
+    if (node.tagName !== "BUTTON" && node.tagName !== "A" && !node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
+    try { node.focus({ preventScroll: false }); } catch (e) { node.focus(); }
   }
 
   // A simple face for the feelings grid: decorative, the button text names it.
@@ -97,21 +110,41 @@
     buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b === active)); });
   }
 
-  // A row of radio-style buttons (feeling size, audience). onChange(id).
+  // A radio group of buttons (feeling size, audience): one tab stop, arrow
+  // keys move and select, Home/End jump. onChange(id) on every selection.
   function segmented(options, labelledBy, onChange) {
     var wrap = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": labelledBy });
     var buttons = options.map(function (opt) {
-      var b = el("button", { type: "button", role: "radio", "aria-checked": "false", text: opt.label });
-      b.addEventListener("click", function () {
-        buttons.forEach(function (x) { x.setAttribute("aria-checked", String(x === b)); });
-        onChange(opt.id);
+      return el("button", { type: "button", role: "radio", "aria-checked": "false", tabindex: "-1", text: opt.label });
+    });
+    function mark(index, fire) {
+      buttons.forEach(function (b, i) {
+        b.setAttribute("aria-checked", String(i === index));
+        b.setAttribute("tabindex", i === index || (index < 0 && i === 0) ? "0" : "-1");
+      });
+      if (fire && index >= 0) onChange(options[index].id);
+    }
+    buttons.forEach(function (b, i) {
+      b.addEventListener("click", function () { mark(i, true); });
+      b.addEventListener("keydown", function (event) {
+        var next = null;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (i + 1) % buttons.length;
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (i - 1 + buttons.length) % buttons.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = buttons.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        mark(next, true);
+        buttons[next].focus();
       });
       wrap.appendChild(b);
-      return b;
     });
     wrap.select = function (id) {
-      buttons.forEach(function (x, i) { x.setAttribute("aria-checked", String(options[i].id === id)); });
+      var index = -1;
+      options.forEach(function (opt, i) { if (opt.id === id) index = i; });
+      mark(index, false);
     };
+    wrap.select(null);
     return wrap;
   }
 
@@ -122,8 +155,9 @@
     if (!root) return;
     var grid = root.querySelector("#feel-grid");
     var sizeWrap = root.querySelector("#feel-size");
+    var tip = root.querySelector("#feel-tip");
     var detail = root.querySelector("#feel-detail");
-    if (!grid || !sizeWrap || !detail) return;
+    if (!grid || !sizeWrap || !tip || !detail) return;
 
     var chosen = null;
     var size = null;
@@ -136,6 +170,7 @@
         setPressed(buttons, b);
         render();
         reveal(detail);
+        focusOn(detail.querySelector("h3"));
       });
       grid.appendChild(b);
       return b;
@@ -143,9 +178,15 @@
 
     var sizes = segmented(C.feelingSizes, "feel-size-label", function (id) {
       size = C.feelingSizes.filter(function (s) { return s.id === id; })[0] || null;
-      render();
+      renderTip();
     });
     sizeWrap.appendChild(sizes);
+
+    // The size tip is the only live part: a screen reader hears one line, not
+    // the whole feeling card again.
+    function renderTip() {
+      tip.textContent = size ? size.label + " feeling: " + size.tip : "";
+    }
 
     function render() {
       clear(detail);
@@ -161,15 +202,11 @@
       detail.appendChild(el("p", null, [el("strong", { text: "Things that can help:" })]));
       detail.appendChild(list(chosen.helps));
       detail.appendChild(el("p", null, [el("strong", { text: "Tell a trusted grown-up if " }), chosen.tell]));
-      if (size) {
-        detail.appendChild(el("p", { class: "tool-status", text: size.label + " feeling: " + size.tip }));
-      }
-      var links = el("p", null, [
+      detail.appendChild(el("p", null, [
         el("a", { href: "#calm-corner", text: "Try the Calm Corner" }),
         " · ",
         el("a", { href: "#trusted-adult", text: "Who is a trusted grown-up?" })
-      ]);
-      detail.appendChild(links);
+      ]));
     }
 
     resets.push(function () {
@@ -177,6 +214,7 @@
       size = null;
       setPressed(buttons, null);
       sizes.select(null);
+      renderTip();
       render();
     });
     render();
@@ -196,7 +234,6 @@
     if (!menu || !stage || !intro || !area || !controls || !status) return;
 
     var timers = [];
-    var current = null;
 
     function later(fn, ms) {
       var id = window.setTimeout(fn, ms);
@@ -221,6 +258,7 @@
         open(ex);
         setPressed(menuButtons, b);
         reveal(stage);
+        focusOn(controls.querySelector("button:not([hidden])"));
       });
       menu.appendChild(b);
       return b;
@@ -228,7 +266,6 @@
 
     function open(ex) {
       stopTimers();
-      current = ex;
       stage.hidden = false;
       intro.textContent = ex.intro;
       status.textContent = "";
@@ -239,17 +276,23 @@
       else if (ex.kind === "count") count(ex);
     }
 
-    function close() {
+    function close(returnFocus) {
       stopTimers();
-      current = null;
       stage.hidden = true;
       clear(area);
       clear(controls);
       status.textContent = "";
       setPressed(menuButtons, null);
+      if (returnFocus) focusOn(menuButtons[0]);
+    }
+
+    function pickAnother() {
+      return button("Pick another", false, function () { close(true); });
     }
 
     function breath(ex) {
+      // The phase label is the one live region here; the cycle count under it
+      // is visible only, so each phase is announced once.
       var circle = el("div", { class: "breath-circle" }, [el("span", { "aria-live": "polite", text: "Ready" })]);
       var label = circle.firstChild;
       area.appendChild(circle);
@@ -260,22 +303,24 @@
         start.hidden = true;
         stop.hidden = false;
         cycles = 0;
+        status.textContent = "";
+        focusOn(stop);
         phase(0);
       });
       var stop = button("Stop", false, function () {
         running = false;
         stopTimers();
         circle.className = "breath-circle";
-        label.textContent = "Ready";
-        status.textContent = cycles > 0 ? "You did " + cycles + (cycles === 1 ? " breath" : " breaths") + ". Well done." : "";
+        label.textContent = cycles > 0 ? "Ready. You did " + cycles + (cycles === 1 ? " breath." : " breaths.") : "Ready";
+        status.textContent = "";
         start.hidden = false;
         stop.hidden = true;
-        start.focus();
+        focusOn(start);
       });
       stop.hidden = true;
       controls.appendChild(start);
       controls.appendChild(stop);
-      controls.appendChild(button("Pick another", false, close));
+      controls.appendChild(pickAnother());
 
       function phase(i) {
         if (!running) return;
@@ -294,16 +339,16 @@
       var prompt = el("p", { class: "calm-prompt", "aria-live": "polite" });
       area.appendChild(prompt);
       var i = 0;
-      var back = button("Back", false, function () { if (i > 0) { i -= 1; show(); } });
-      var next = button("Next", true, function () { if (i < ex.steps.length - 1) { i += 1; show(); } });
-      var again = button("Start again", false, function () { i = 0; show(); });
+      var back = button("Back", false, function () { if (i > 0) { i -= 1; show(); if (back.hidden) focusOn(next); } });
+      var next = button("Next", true, function () { if (i < ex.steps.length - 1) { i += 1; show(); if (next.hidden) focusOn(again); } });
+      var again = button("Start again", false, function () { i = 0; show(); focusOn(next); });
       controls.appendChild(back);
       controls.appendChild(next);
       controls.appendChild(again);
-      controls.appendChild(button("Pick another", false, close));
+      controls.appendChild(pickAnother());
       function show() {
-        prompt.textContent = ex.steps[i];
-        status.textContent = "Step " + (i + 1) + " of " + ex.steps.length;
+        prompt.textContent = "Step " + (i + 1) + " of " + ex.steps.length + ". " + ex.steps[i];
+        status.textContent = "";
         back.hidden = i === 0;
         next.hidden = i === ex.steps.length - 1;
         again.hidden = i !== ex.steps.length - 1;
@@ -323,6 +368,7 @@
         start.hidden = true;
         stop.hidden = false;
         n = ex.from;
+        focusOn(stop);
         tick();
       });
       var stop = button("Stop", false, function () {
@@ -331,12 +377,12 @@
         start.hidden = false;
         stop.hidden = true;
         prompt.textContent = "Stopped. Start again whenever you like.";
-        start.focus();
+        focusOn(start);
       });
       stop.hidden = true;
       controls.appendChild(start);
       controls.appendChild(stop);
-      controls.appendChild(button("Pick another", false, close));
+      controls.appendChild(pickAnother());
       function tick() {
         if (!running) return;
         number.textContent = String(n);
@@ -345,10 +391,10 @@
           later(function () {
             number.textContent = "Done";
             prompt.textContent = "You made it to one. Notice how your body feels now.";
-            status.textContent = "";
             running = false;
             start.hidden = false;
             stop.hidden = true;
+            focusOn(start);
           }, ex.ms);
           return;
         }
@@ -357,8 +403,8 @@
       }
     }
 
-    resets.push(close);
-    close();
+    resets.push(function () { close(false); });
+    close(false);
   })();
 
   // ---------- 3. Trusted Adult activity ----------
@@ -383,8 +429,7 @@
         b.setAttribute("aria-expanded", String(!open));
         d.hidden = open;
       });
-      var li = el("li", null, [b, d]);
-      traitList.appendChild(li);
+      traitList.appendChild(el("li", null, [b, d]));
       return { b: b, d: d };
     });
 
@@ -416,20 +461,18 @@
 
     // Part 3: surprise or secret?
     var i = 0;
-    var answered = false;
-    var statement = el("p", { class: "scenario" });
+    var statement = el("p", { class: "scenario", tabindex: "-1" });
     var progress = el("p", { class: "progress-text" });
     var choices = el("div", { class: "choice-grid wide" });
     var feedback = el("div", { class: "feedback", "aria-live": "polite" });
     feedback.hidden = true;
     var nextBtn = el("button", { type: "button", class: "btn primary", text: "Next one" });
     var againBtn = el("button", { type: "button", class: "btn", text: "Start again" });
-    var actions = el("div", { class: "actions" }, [nextBtn, againBtn]);
     sortWrap.appendChild(progress);
     sortWrap.appendChild(statement);
     sortWrap.appendChild(choices);
     sortWrap.appendChild(feedback);
-    sortWrap.appendChild(actions);
+    sortWrap.appendChild(el("div", { class: "actions" }, [nextBtn, againBtn]));
 
     var surpriseBtn = choiceButton("A surprise. Okay to keep for a bit.");
     var tellBtn = choiceButton("A secret. Tell a trusted grown-up.");
@@ -440,13 +483,15 @@
     nextBtn.addEventListener("click", function () {
       i += 1;
       showSecret();
-      statement.focus && statement.setAttribute("tabindex", "-1");
-      statement.focus();
+      focusOn(statement);
     });
-    againBtn.addEventListener("click", function () { i = 0; showSecret(); });
+    againBtn.addEventListener("click", function () {
+      i = 0;
+      showSecret();
+      focusOn(surpriseBtn);
+    });
 
     function showSecret() {
-      answered = false;
       setPressed([surpriseBtn, tellBtn], null);
       feedback.hidden = true;
       clear(feedback);
@@ -469,7 +514,6 @@
     function answer(kind, btn) {
       var item = C.trustedAdult.secrets[i];
       if (!item) return;
-      answered = true;
       setPressed([surpriseBtn, tellBtn], btn);
       clear(feedback);
       var right = item.kind === kind;
@@ -505,9 +549,11 @@
     var actions = root.querySelector("#scenario-actions");
     if (!audienceWrap || !progress || !text || !choiceWrap || !feedback || !actions) return;
 
-    var audience = "kids";
+    var startAudience = wantTeens ? "teens" : "kids";
+    var audience = startAudience;
     var i = 0;
     var choiceButtons = [];
+    text.setAttribute("tabindex", "-1");
 
     var switcher = segmented(C.audiences, "audience-label", function (id) {
       audience = id;
@@ -521,10 +567,13 @@
     nextBtn.addEventListener("click", function () {
       i += 1;
       show();
-      text.setAttribute("tabindex", "-1");
-      text.focus();
+      focusOn(text);
     });
-    againBtn.addEventListener("click", function () { i = 0; show(); });
+    againBtn.addEventListener("click", function () {
+      i = 0;
+      show();
+      focusOn(choiceWrap.querySelector("button"));
+    });
     actions.appendChild(nextBtn);
     actions.appendChild(againBtn);
 
@@ -574,12 +623,12 @@
     }
 
     resets.push(function () {
-      audience = "kids";
+      audience = startAudience;
       i = 0;
-      switcher.select("kids");
+      switcher.select(audience);
       show();
     });
-    switcher.select("kids");
+    switcher.select(audience);
     show();
   })();
 

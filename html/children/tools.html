@@ -60,7 +60,8 @@
           <div class="choice-grid" id="feel-grid" role="group" aria-labelledby="feel-grid-label"></div>
           <p id="feel-size-label"><strong>How big is the feeling?</strong></p>
           <div id="feel-size"></div>
-          <div class="feedback" id="feel-detail" aria-live="polite" hidden></div>
+          <p class="tool-status" id="feel-tip" aria-live="polite"></p>
+          <div class="feedback" id="feel-detail" hidden></div>
         </div>
       </article>
     </section>
@@ -77,7 +78,7 @@
             <p class="calm-prompt" id="calm-intro"></p>
             <div id="calm-area"></div>
             <div class="actions" id="calm-controls"></div>
-            <p class="tool-status" id="calm-status" aria-live="polite"></p>
+            <p class="tool-status" id="calm-status"></p>
           </div>
         </div>
       </article>
@@ -100,13 +101,13 @@
 
           <h3 id="secret-title">Part 3: Surprise or secret?</h3>
           <p>Surprises are happy and get told soon. Secrets that feel scary, worried, or icky are ones you should tell a trusted grown-up. Sort each one.</p>
-          <div id="secret-sort" aria-labelledby="secret-title"></div>
+          <div id="secret-sort" role="group" aria-labelledby="secret-title"></div>
         </div>
       </article>
     </section>
 
     <section class="band" id="safe-choices" aria-labelledby="safe-choices-title">
-      <article class="card tool">
+      <article class="card tool" id="safe-choices-teens">
         <p class="eyebrow">Activity 4</p>
         <h2 id="safe-choices-title">Safe Choices</h2>
         <p class="tool-note">Practice for tricky moments. Tap the choice you would make, then read what happens. There are no wrong answers, only chances to think. You can pick a different answer any time.</p>
