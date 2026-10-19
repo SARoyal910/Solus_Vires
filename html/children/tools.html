@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Activities - Solus Vires</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Four tap-only activities for kids and teens: Feelings Explorer, Calm Corner, a trusted-grown-up activity, and Safe Choices scenarios. Nothing is saved or sent.">
+  <link rel="stylesheet" href="/shared.css">
+  <link rel="stylesheet" href="/children/children.css">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
+  <script src="/theme.js"></script>
+</head>
+<body class="children-page kids-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header>
+    <a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 2 L24 6 V13 C24 19.5 19.8 24.5 14 26 C8.2 24.5 4 19.5 4 13 V6 Z" fill="url(#brand-grad)"/><path d="M14 9.3 L15.6 12.5 L19.1 13 L16.5 15.4 L17.2 18.9 L14 17.2 L10.8 18.9 L11.5 15.4 L8.9 13 L12.4 12.5 Z" fill="#fff" fill-opacity="0.94"/><defs><linearGradient id="brand-grad" x1="4" y1="2" x2="24" y2="26" gradientUnits="userSpaceOnUse"><stop stop-color="#17b6ff"/><stop offset="1" stop-color="#ff2e9e"/></linearGradient></defs></svg>Solus Vires</a>
+    <nav aria-label="Primary">
+      <a href="/resources.html">Resources</a>
+      <a href="/safety.html">Safety</a>
+      <a href="/recovery.html">Recovery</a>
+      <a href="/children/" aria-current="page">Children</a>
+      <a href="/legal.html">Legal</a>
+      <a href="/emergency.html">Emergency</a>
+      <a href="/account.html">Notes &amp; Check-ins</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/es/" lang="es" hreflang="es">Español</a>
+    </nav>
+    <button class="quick-exit" id="quick-exit-btn"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M11 8H5m6 0-2.5-2.5M11 8l-2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Quick Exit</button>
+  </header>
+
+  <main id="main">
+    <section class="band">
+      <div class="section-head">
+        <p class="eyebrow">Activities</p>
+        <h1>Things to try</h1>
+        <p>Four activities you can do by yourself or with a grown-up. Everything is tap-only. <strong>Nothing you pick is saved, and nothing is sent anywhere.</strong> When you leave the page, it is all gone.</p>
+      </div>
+      <div class="help-now" role="region" aria-label="Help right now">
+        <p><strong>If someone is hurt or in danger, <a href="tel:911">call 911</a>.</strong> To talk to a kind person any time, call or text Childhelp at <a href="tel:18004224453">1-800-422-4453</a>. Teens can also text LOVEIS to <a href="sms:22522?body=LOVEIS">22522</a>.</p>
+      </div>
+      <nav class="jump-links" aria-label="Activities on this page">
+        <a href="#feelings-explorer">Feelings Explorer</a>
+        <a href="#calm-corner">Calm Corner</a>
+        <a href="#trusted-adult">Trusted grown-ups</a>
+        <a href="#safe-choices">Safe Choices</a>
+      </nav>
+      <noscript><p class="notice">These activities need JavaScript to run. Without it, you can still read the <a href="/children/kids.html">kids page</a>, the <a href="/children/teens.html">teens page</a>, and the <a href="/children/caregivers.html">caregivers page</a>.</p></noscript>
+    </section>
+
+    <section class="band alt" id="feelings-explorer" aria-labelledby="feelings-explorer-title">
+      <article class="card tool">
+        <p class="eyebrow">Activity 1</p>
+        <h2 id="feelings-explorer-title">Feelings Explorer</h2>
+        <p class="tool-note">Tap the feeling that is closest to how you feel right now. Then tap how big it is.</p>
+        <div class="tool-panel">
+          <p id="feel-grid-label"><strong>How do you feel?</strong></p>
+          <div class="choice-grid" id="feel-grid" role="group" aria-labelledby="feel-grid-label"></div>
+          <p id="feel-size-label"><strong>How big is the feeling?</strong></p>
+          <div id="feel-size"></div>
+          <div class="feedback" id="feel-detail" aria-live="polite" hidden></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="band" id="calm-corner" aria-labelledby="calm-corner-title">
+      <article class="card tool">
+        <p class="eyebrow">Activity 2</p>
+        <h2 id="calm-corner-title">Calm Corner</h2>
+        <p class="tool-note">For when your body feels fast, tight, or shaky. Pick one. Stop whenever you want.</p>
+        <div class="tool-panel">
+          <p id="calm-menu-label"><strong>Pick a calm tool</strong></p>
+          <div class="choice-grid" id="calm-menu" role="group" aria-labelledby="calm-menu-label"></div>
+          <div class="calm-stage" id="calm-stage" hidden>
+            <p class="calm-prompt" id="calm-intro"></p>
+            <div id="calm-area"></div>
+            <div class="actions" id="calm-controls"></div>
+            <p class="tool-status" id="calm-status" aria-live="polite"></p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="band alt" id="trusted-adult" aria-labelledby="trusted-adult-title">
+      <article class="card tool">
+        <p class="eyebrow">Activity 3</p>
+        <h2 id="trusted-adult-title">Trusted grown-ups</h2>
+        <p class="tool-note">Three short parts: what makes a grown-up safe, who you could tell, and surprise or secret?</p>
+        <div class="tool-panel">
+          <h3 id="trait-title">Part 1: What makes a grown-up safe?</h3>
+          <p>Tap each one to read more.</p>
+          <ul class="choice-grid stack" id="trait-list" aria-labelledby="trait-title"></ul>
+
+          <h3 id="helper-title">Part 2: Who could you tell?</h3>
+          <p>Tap every kind of grown-up you could go to. Pick as many as you like. Nothing you pick is saved.</p>
+          <div class="choice-grid" id="helper-grid" role="group" aria-labelledby="helper-title"></div>
+          <p class="tool-status" id="helper-status" aria-live="polite"></p>
+
+          <h3 id="secret-title">Part 3: Surprise or secret?</h3>
+          <p>Surprises are happy and get told soon. Secrets that feel scary, worried, or icky are ones you should tell a trusted grown-up. Sort each one.</p>
+          <div id="secret-sort" aria-labelledby="secret-title"></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="band" id="safe-choices" aria-labelledby="safe-choices-title">
+      <article class="card tool">
+        <p class="eyebrow">Activity 4</p>
+        <h2 id="safe-choices-title">Safe Choices</h2>
+        <p class="tool-note">Practice for tricky moments. Tap the choice you would make, then read what happens. There are no wrong answers, only chances to think. You can pick a different answer any time.</p>
+        <div class="tool-panel">
+          <p id="audience-label"><strong>Who are the scenarios for?</strong></p>
+          <div id="audience-switch"></div>
+          <p class="progress-text" id="scenario-progress"></p>
+          <p class="scenario" id="scenario-text"></p>
+          <div class="choice-grid stack" id="scenario-choices" role="group" aria-label="Your choices"></div>
+          <div class="feedback" id="scenario-feedback" aria-live="polite" hidden></div>
+          <div class="actions" id="scenario-actions"></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="band tint" aria-labelledby="after-title">
+      <div class="section-head">
+        <p class="eyebrow">After the activities</p>
+        <h2 id="after-title">If something came up</h2>
+        <p>If an activity reminded you of something that happened to you or someone you know, that is a good reason to talk to a trusted grown-up. If there is no grown-up you can tell, Childhelp is free and answers any time: call or text <a href="tel:18004224453">1-800-422-4453</a>. Teens can reach love is respect at <a href="tel:18663319474">1-866-331-9474</a> or text LOVEIS to <a href="sms:22522?body=LOVEIS">22522</a>.</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/children/kids.html">Kids page</a>
+        <a class="btn" href="/children/teens.html">Teens page</a>
+        <a class="btn" href="/children/caregivers.html">Caregivers page</a>
+      </div>
+    </section>
+
+    <!-- Sources (checked 2026-10-19): the breathing, grounding (5-4-3-2-1), muscle-relaxation and safe-place
+         exercises are standard, widely published coping skills for children (for example in NCTSN and Sesame
+         Workshop caregiver materials, https://sesameworkshop.org/topics/traumatic-experiences/). Scenario guidance
+         follows KidsHealth "Abuse: What Kids Need to Know" (https://kidshealth.org/en/kids/handle-abuse.html),
+         The Hotline "Supporting Children During Abuse" and "Talking to Teens About Relationship Abuse",
+         love is respect (https://www.loveisrespect.org/), and NCMEC's Take It Down (https://takeitdown.ncmec.org/)
+         and CyberTipline (https://report.cybertip.org/). Hotline numbers as verified on /children/ and /children/teens.html. -->
+  </main>
+
+  <footer>
+    These activities are for learning. They are not a counselor, and nobody here can send help. If someone is hurt or in danger, call 911.
+    <p class="footer-links"><a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/help-someone.html">Help someone</a> · <a href="/for-advocates.html">For advocates</a></p>
+  </footer>
+  <script src="/shared.js"></script>
+  <script src="/children/children-content.js"></script>
+  <script src="/children/children.js"></script>
+</body>
+</html>

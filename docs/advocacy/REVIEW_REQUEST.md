@@ -41,6 +41,7 @@ Ideally on a phone, the way most people will see it.
 | 7 | Notes flow | Sign in with the reviewer account → Notes: set a PIN, write a note, lock, unlock | 10 min |
 | 8 | Check-in flow | Check-ins: turn on a schedule, add yourself as a contact, accept the invite from the email, read an alert | 15 min |
 | 9 | Who runs it and what's stored | /about.html, /privacy.html | 5 min |
+| 10 | Children's Resource Center (added 2026-10-19) | /children/, /children/kids.html, /children/teens.html, /children/caregivers.html, /children/tools.html | 20 min |
 
 ## Questions
 
@@ -53,6 +54,12 @@ Ideally on a phone, the way most people will see it.
 4. Is the language right for someone who hasn't named what's happening to them? Too clinical, too emotional, too long?
 5. Is it written for every gender without making anyone feel it isn't for them? Where does it slip?
 6. The site is blunt about its limits ("not an emergency service", "alerts can fail", "we can't recover your notes"). Is that the right tone, or does it scare people off tools that would help them?
+
+**Children's Resource Center** (ideally with someone who works with children exposed to domestic violence)
+10. Are the kids page (ages 6 to 9) and the four activities safe and age-appropriate: language, the body-safety rules, "when grown-ups fight", surprise-versus-secret, the Safe Choices scenarios and their feedback? Is anything likely to frighten a child, shame them, or put them at more risk (for example a child repeating a safety plan to the abusive parent)?
+11. Does the teens page reflect what you see: control through phones and photos, abuse at home, friends as the first helpers? Is the mandated-reporting note honest and reassuring enough?
+12. Is the caregivers' guide consistent with how you coach parents, including the "if a child tells you" steps and the reporting guidance? What would you cut or add?
+13. The section collects nothing from a child and has no chat or messaging on purpose. Does that make it useful enough, or does it need something it doesn't have?
 
 **Page for men** (for the reviewer experienced with male survivors)
 7. Does /for-men.html reflect what men you've worked with actually face: shame and not being believed, fear of being arrested as the aggressor, custody threats, few shelters that accept men? What's missing or wrong?

@@ -22,6 +22,12 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [ ] Decide `INACTIVE_ACCOUNT_RETENTION_DAYS` with counsel; until then leave it 0 and the privacy page as is.
 - [ ] P3-J6 (Argon2id in the browser) is deferred on purpose; see its row in the plan.
 
+**Children's Resource Center (built 2026-10-19 on `children-center`, not deployed; `docs/CHILDREN_CENTER.md`)**
+- [ ] Review the five pages and the activities yourself, then merge to `main` and deploy (static files only; `SKIP_BACKUP=1 scripts/deploy.sh https://solusvires.com` is enough)
+- [ ] Add the children's pages to the advocacy and legal review packets, and find a child-trauma clinician to read `caregivers.html` and the kids scenarios
+- [ ] A screen-reader pass (VoiceOver) over `/children/tools.html`, and a run of axe or Lighthouse; the automated checks are structural only
+- [ ] Decide whether the children's section needs a Spanish version before launch
+
 **Decisions**
 - [ ] Pick a public contact address and a reply window, then set `CONTACT_INBOX_EMAIL` (the form is built and stays off until then; the default wording says 7 days) (P2-C5)
 - [ ] Pick an address for operator alerts (`OPERATOR_ALERT_EMAIL`) and name a second person for incidents (`docs/INCIDENT_PLAN.md`)

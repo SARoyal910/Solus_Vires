@@ -18,6 +18,7 @@
       <a href="/resources.html">Resources</a>
       <a href="/safety.html">Safety</a>
       <a href="/recovery.html">Recovery</a>
+      <a href="/children/">Children</a>
       <a href="/legal.html">Legal</a>
       <a href="/emergency.html">Emergency</a>
       <a href="/account.html">Notes &amp; Check-ins</a>
@@ -32,7 +33,7 @@
       <div class="section-head">
         <p class="eyebrow">Privacy statement</p>
         <h1>What we keep, and what we can't see</h1>
-        <p>Written to be read, not skimmed past. Last updated October 2, 2026. Solus Vires is run by Steven Royal through Omnia Royal LLC.</p>
+        <p>Written to be read, not skimmed past. Last updated October 19, 2026. Solus Vires is run by Steven Royal through Omnia Royal LLC.</p>
       </div>
       <div class="safe-note">
         <strong>The short version.</strong> Reading this site needs no account and leaves nothing with us. If you make an account, your notes are encrypted in your browser with a PIN we never receive, so we can't read them and can't give them to anyone. We use no ads, analytics, or trackers, and we don't log which pages people visit.
@@ -55,6 +56,7 @@
           <ul>
             <li>To stop abuse like password guessing, the server briefly holds IP addresses in memory, with a count of requests it refused. They're never written to disk or put in any email, and are gone whenever the server restarts. If one address is refused many times in an hour, we get an email saying so, without the address.</li>
             <li>The Recovery page can remember which exercises you've done, only on your own device, and you can clear it there. The "Is this abuse?" check stores nothing at all.</li>
+            <li>The Children's Resource Center (<code>/children/</code>) and its activities store nothing at all: no account, nothing on your device, nothing sent to us. The activities forget everything when you leave the page, and we never ask a child for any personal information.</li>
             <li>If you switch on "Plain view", that choice is remembered only on your own device and is never sent to us. Someone who looks through your browser's stored site data could see that it was switched on.</li>
             <li>If you write to us through the contact form, your message is emailed to our inbox through Brevo. It isn't stored on the site or written to its logs; it's kept in that inbox.</li>
             <li>If you press "Save on this device" on the Emergency or Resources page, a copy of those pages is kept in your browser so they open without internet. Nothing is saved unless you press it, and the same button removes it. Someone who looks through your browser's stored site data could see it.</li>
@@ -193,7 +195,8 @@
       </div>
     </section>
 
-    <!-- Kept true by: nginx `access_log off` (nginx/conf.d/default.conf), uvicorn --no-access-log (backend/Dockerfile),
+    <!-- Kept true by: Children's Resource Center stores nothing (html/children/children.js: no storage or network; tests/browser/children.mjs asserts it).
+         nginx `access_log off` (nginx/conf.d/default.conf), uvicorn --no-access-log (backend/Dockerfile),
          in-memory-only rate limiter and login throttle (backend/app/core/), no-content logging (backend/app/services/),
          30-dump backup rotation (scripts/backup.sh) and 30-day off-site pruning (scripts/offsite_copy.sh), opt-in-only offline copy of public pages (html/sw.js, html/offline.js), 14-day SESSION_TTL_DAYS default. Update this page if any of those change.
          Terms (added 2026-10-02, P2-C2): alerts come only from the background loop in backend/app/services/checkin.py via

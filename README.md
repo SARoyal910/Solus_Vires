@@ -8,11 +8,14 @@ Where things stand: `docs/PROGRESS.md` (what's live), `docs/PHASE2_PLAN.md` (wha
 - `docs/MONITORING_SETUP.md`: the thirty-minute checklist for Healthchecks.io, UptimeRobot and the forced test
 - `docs/DEPLOYPHASE2.md`: the owner's step-by-step list after the 2026-10-07 deploy (monitoring, Postmark, off-site backups, restore drill, canary, second person, review requests)
 - `docs/INVESTOR_PACK.md`: the technical and operational evidence for a partner or investor conversation, with the blanks the owner fills from the dashboards
+- `docs/CHILDREN_CENTER.md`: the Children's Resource Center: safety and privacy design, sources, tests, deploy and rollback
+- `docs/GRANT_READINESS.md`: one page of what is built, proven, and honestly not yet true, for a funder
 
 What's here:
 
 - Public pages that lead with what someone needs: in danger now, not sure if it's abuse (`/is-this-abuse.html`), or wanting to plan (`/safety.html`); plus pages for men, for friends and family, and for trusted contacts who get an alert
 - Verified directories of real hotlines, legal aid, and mental-health resources (`/resources.html`, `/legal.html`, `/recovery.html`), a find-help-in-your-state picker, and a Spanish crisis path (`/es/`)
+- A Children's Resource Center (`/children/`): pages for kids (6 to 9), teens (10 to 17) and caregivers, plus four tap-only activities that store nothing and ask a child for nothing (`docs/CHILDREN_CENTER.md`)
 - `/about.html` and `/privacy.html`: who runs the site and exactly what it stores
 - `/watched-phone.html`: what the site protects and cannot on a shared or monitored device; `/for-advocates.html` and `/verify.html`: what a signed notes export proves, and an offline verifier for it
 - A contact form (`/contact.html`) that emails the owner's inbox through Brevo and stores nothing, with a stated reply window and a plain "not for emergencies" line; it says it's off when no inbox is configured (`CONTACT_INBOX_EMAIL`)
@@ -31,7 +34,8 @@ What's here:
 scripts/preview.sh        # the site + API with a throwaway database at http://127.0.0.1:8099
 scripts/preview.sh down   # stop it and discard the database
 scripts/test.sh           # lint + backend tests (Python 3.12, throwaway Postgres)
-node --test tests/web/    # browser encryption tests
+node --test tests/web/    # browser-side unit tests: encryption, export, verifier, children's content and site-wide links
+node tests/browser/children.mjs                   # Children's Resource Center in headless Chrome, against the preview
 node tests/browser/offline.mjs                    # offline copy + install, headless Chrome, against the preview
 scripts/probe_headers.sh https://solusvires.com   # security headers on every page
 scripts/smoke.sh https://solusvires.com           # headers + API + every page; read-only, the last step of every deploy

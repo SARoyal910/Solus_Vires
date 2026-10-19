@@ -128,5 +128,8 @@ jobs:
       - run: node tests/browser/site_ui.mjs
         env:
           CHROME: /usr/bin/google-chrome
+      - run: node tests/browser/children.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
       - if: failure()
         run: docker compose -p solusvires-preview -f docker-compose.test.yml logs preview

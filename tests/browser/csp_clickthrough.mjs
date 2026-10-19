@@ -21,6 +21,8 @@ const pages = [
   ...readdirSync(HTML_DIR).filter((f) => f.endsWith(".html")).map((f) => "/" + f),
   "/es/",
   ...readdirSync(new URL("es/", HTML_DIR)).filter((f) => f.endsWith(".html")).map((f) => "/es/" + f),
+  "/children/",
+  ...readdirSync(new URL("children/", HTML_DIR)).filter((f) => f.endsWith(".html") && f !== "index.html").map((f) => "/children/" + f),
   ...(process.env.SV_EXTRA_PATHS || "").split(/\s+/).filter(Boolean),
 ];
 
@@ -81,6 +83,14 @@ async function exercise(page, path) {
       await sleep(150);
     }
     await page.evaluate(() => { const box = document.querySelector("input[data-progress]"); if (box) box.click(); });
+  }
+  if (path === "/children/tools.html") {
+    // Every activity, under the real policy (P2-A4). Content is rendered by
+    // children.js from children-content.js; nothing here is stored.
+    for (const sel of ["#feel-grid .choice", "#feel-size button", "#calm-menu .choice", "#calm-controls .btn.primary", "#calm-controls .btn:not(.primary)", "#trait-list .trait", "#helper-grid .choice", "#secret-sort .choice", "#secret-sort .btn.primary", "#audience-switch button:last-child", "#scenario-choices .choice", "#scenario-actions .btn.primary"]) {
+      await click(page, sel);
+      await sleep(150);
+    }
   }
   if (path === "/is-this-abuse.html" || path === "/es/es-abuso.html") {
     await page.evaluate(() => {

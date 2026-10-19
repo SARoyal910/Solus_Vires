@@ -73,6 +73,12 @@ Merged and tested 2026-10-02, deployed by the owner 2026-10-04 following `docs/R
 - Operator email on repeated rate-limit hits; optional heartbeat ping after each alert pass
 - Review request packets drafted for legal counsel and an advocacy organization (not sent)
 
+**Children's Resource Center (built 2026-10-19 on the `children-center` branch, not yet deployed)**
+- `/children/`: a hub, a kids page (6 to 9), a teens page (10 to 17), a caregivers' guide, and four tap-only activities (Feelings Explorer, Calm Corner, Trusted grown-ups, Safe Choices with kids and teens scenario sets)
+- Collects nothing from a child: no account, no name, no text input, no storage, no network, no chat; Quick Exit and plain view on every page; a "Children" link in the primary nav of every English page
+- Every hotline and organization checked against its own site on 2026-10-19; privacy page updated the same day
+- Tests: `tests/web/children.test.mjs` (content lint, page lint, site-wide link check) and `tests/browser/children.mjs` (70 checks in headless Chrome, including that all six browser storages stay empty); `/children/` added to the header probe and the CSP click-through. Design and deploy notes: `docs/CHILDREN_CENTER.md`
+
 **Tests on `main`:** 127 backend, 21 browser-side unit tests, and five headless-Chrome suites (Notes PIN 29, vault 28, site UI 41, offline copy 21, and a click-through of every page under the real policy with zero violations). All five CI jobs are green on GitHub.
 
 ## Verified vs. not yet verified

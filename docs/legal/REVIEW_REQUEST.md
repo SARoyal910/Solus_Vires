@@ -37,6 +37,7 @@ Who to send it to is still open (decision D6). Options worth asking: a lawyer wh
 | 5 | Legal information pages | https://solusvires.com/legal.html (protective orders, housing, custody, immigration) | 10 min |
 | 6 | What the system actually stores and who can see it | `docs/THREAT_MODEL.md` §1 and §3 (A3, A5, A6) | 10 min |
 | 7 | What I'd do after a breach | `docs/INCIDENT_PLAN.md` Scenario 1 | 5 min |
+| 8 | Children's Resource Center (added 2026-10-19): statements to children and caregivers about reporting and mandated reporters, and the "collects nothing" claim | https://solusvires.com/children/ (kids, teens, caregivers, activities), `docs/CHILDREN_CENTER.md`, the privacy statement's new line | 10 min |
 
 A reviewer account (invite code) can be provided for items 4 and the account pages.
 
@@ -71,6 +72,11 @@ A reviewer account (invite code) can be provided for items 4 and the account pag
 15. Is running this through an LLC adequate for now, and what changes if a nonprofit partner or fiscal sponsor joins?
 
 ---
+
+**Children's Resource Center** (item 8)
+- The pages are aimed at children under 13 and at teens. They create no account, set no cookie, and store and transmit nothing, so the site's position is that no children's-privacy regime (COPPA or a state law) is triggered. Is that right as the pages stand, and is there anything in the wording that creates a duty we haven't noticed?
+- The teens and caregivers pages say that teachers, doctors, and counselors are required in most states to report suspected child abuse, and tell caregivers "a concern is enough to report". Is that accurate and appropriately hedged?
+- The pages say plainly that they are education, not counseling, and that nobody here can send help. Is that disclaimer adequate for a child audience?
 
 ## Sent log
 
