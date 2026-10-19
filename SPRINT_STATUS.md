@@ -38,10 +38,10 @@ deployment/rollback and grant-readiness documentation. Definition of done is in 
 | 7 | Privacy page + home page + cross-links (safety, help-someone, resources) | done |
 | 8 | Node tests (content lint, page lint, site-wide link check) | done, 38/38 with the existing suites |
 | 9 | Browser tests (tools, zero storage, a11y, mobile, Quick Exit); probe/CSP lists; CI job | done, 77/77; `site_ui.mjs` 45/45 |
-| 10 | Full regression: backend 167/167 (ruff + pytest in Docker); nginx stack with the real CSP | backend done; nginx stack in progress |
+| 10 | Full regression: backend 167/167 (ruff + pytest in Docker); nginx stack with the real CSP | done: probe ok on every path incl. `/children/` and `/plain/children/`; smoke OK (60 paths); CSP click-through 166 loads / 32 pages / 0 problems; `site_ui.mjs` 51/51 incl. no-JS plain view; `children.mjs` 77/77 under nginx |
 | 11 | Docs: `docs/CHILDREN_CENTER.md`, `docs/GRANT_READINESS.md`; README, PROGRESS, TODO, review packets | done |
 | 11b | Independent content/a11y review of the children pages; apply findings | done (19 findings applied, `docs/CHILDREN_CENTER.md`) |
-| 12 | Production blockers review and the final verified / not verified list | todo |
+| 12 | Production blockers review and the final verified / not verified list | done (below) |
 
 ## Completed work
 
@@ -66,10 +66,47 @@ deployment/rollback and grant-readiness documentation. Definition of done is in 
 - Legal and advocacy reviews not yet done; accounts invite-only; `X-Robots-Tag: noindex` still on (pre-launch).
 - `docs/TODO.md` items waiting on the owner (monitoring accounts, Postmark, real-phone checks, contact inbox).
 
-## Next actions
+## Next actions (owner)
 
-See the task table. Update this file at each milestone.
+1. Read the five pages and tap through the activities on a phone (`scripts/preview.sh`, then http://127.0.0.1:8099/children/).
+2. Merge and deploy when satisfied: `git checkout main && git merge --ff-only children-center && git push origin main`,
+   then on the droplet `git pull origin main && SKIP_BACKUP=1 scripts/deploy.sh https://solusvires.com`
+   (static files only; `docs/CHILDREN_CENTER.md` "Deploying" and "Rollback"). CI runs the new `children.mjs` job on push.
+3. Send the review packets (`docs/advocacy/`, `docs/legal/`), now including the children's pages, and find a
+   child-trauma clinician for the kids scenarios and the caregivers' guide.
+4. Run a screen-reader pass and axe/Lighthouse on `/children/tools.html`; decide on a Spanish version.
 
-## Verified / not verified
+## Verified (this sprint, on this machine)
 
-Filled in at the end of the sprint.
+- Every children page renders with the shared header, Quick Exit (button and Esc twice), plain view, and the
+  no-JavaScript `/plain/children/` copy, under the real nginx configuration and enforced CSP (scratch stack
+  on loopback, built from the cached base image because Docker Hub pulls hang here).
+- Zero CSP violations and zero page errors across all 32 pages, logged out and logged in, with every activity
+  exercised (`csp_clickthrough.mjs`). Security headers present on every children path (`probe_headers.sh`).
+- The four activities work by tap and by keyboard; after exercising all of them, localStorage, sessionStorage,
+  cookies, IndexedDB, Cache Storage and service-worker registrations are all empty, every request was a
+  same-origin GET, and a reload or a simulated back/forward restore forgets everything (`children.mjs`, 77 checks).
+- No regression in the existing suites: backend 167 (ruff clean), browser-side units 38 (incl. the new content
+  lint and site-wide link check), `site_ui.mjs` 51 under nginx, smoke test OK over 60 paths.
+- Every hotline, number, keyword and organization on the children pages checked against its own website on
+  2026-10-19 (sources comment per page), with one exception noted below.
+- Reading level: kids page about grade 3, activities content about grade 3, teens about grade 6, caregivers about grade 7 (Flesch-Kincaid).
+
+## Not verified
+
+- No review by a child-trauma clinician, a DV advocacy organization, or legal counsel (the site says so). An
+  independent AI review was applied (`docs/CHILDREN_CENTER.md`); it is not a substitute.
+- No screen-reader walkthrough (VoiceOver/NVDA) and no axe or Lighthouse run; accessibility evidence is
+  structural and behavioural (names, roles, focus, targets, keyboard, live regions, reduced motion).
+- No usability session with children of the target ages.
+- StopBullying.gov was confirmed only via a search listing (its site blocks automated fetches).
+- Not run on the droplet; the CI `headers` job (pinned base image) is the next gate, then the owner's deploy.
+- Spanish pages have no children's section and no nav link to it.
+
+## Production readiness
+
+The children's section introduces no new server code, storage, environment variable, or nginx change, and
+no known security issue. It is ready to deploy from the owner's point of view once they have read it. The
+site as a whole is **not** declared production-ready: the pre-existing blockers stand (no legal or advocacy
+review, accounts invite-only, `noindex` on, monitoring accounts and contact inbox pending in `docs/TODO.md`),
+and the children's content should have a clinician's eyes on it before it is promoted to families.
