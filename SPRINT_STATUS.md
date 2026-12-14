@@ -69,7 +69,8 @@ deployment/rollback and grant-readiness documentation. Definition of done is in 
 ## Next actions (owner)
 
 1. Read the five pages and tap through the activities on a phone (`scripts/preview.sh`, then http://127.0.0.1:8099/children/).
-2. Merge and deploy when satisfied: `git checkout main && git merge --ff-only children-center && git push origin main`,
+2. Done 2026-12-14: merged via PR #18 and deployed (`552bef5`, `SMOKE OK`; `docs/RUNBOOK.md`). Original steps:
+   `git checkout main && git merge --ff-only children-center && git push origin main`,
    then on the droplet `git pull origin main && SKIP_BACKUP=1 scripts/deploy.sh https://solusvires.com`
    (static files only; `docs/CHILDREN_CENTER.md` "Deploying" and "Rollback"). CI runs the new `children.mjs` job on push.
 3. Send the review packets (`docs/advocacy/`, `docs/legal/`), now including the children's pages, and find a
@@ -100,7 +101,7 @@ deployment/rollback and grant-readiness documentation. Definition of done is in 
   structural and behavioural (names, roles, focus, targets, keyboard, live regions, reduced motion).
 - No usability session with children of the target ages.
 - StopBullying.gov was confirmed only via a search listing (its site blocks automated fetches).
-- Not run on the droplet; the CI `headers` job (pinned base image) is the next gate, then the owner's deploy.
+- On a real phone against production (deployed 2026-12-14; CI `headers` job and the droplet smoke test are green).
 - Spanish pages have no children's section and no nav link to it.
 
 ## Production readiness

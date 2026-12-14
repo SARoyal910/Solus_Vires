@@ -43,7 +43,7 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [ ] Check on the droplet that access logs are off: `docker logs --since 30m solusvires_web` should show no `GET /...` lines
 - [ ] Move `~/solusvires-backup-key.txt` off the Mac (password manager or USB); it's the only key that opens the backups. Keep a copy of `RECOVERY_CODE_PEPPER` with it
 - [ ] Get backups off the droplet: turn on DigitalOcean droplet backups, create a private Spaces bucket in a Solus Vires only project, `apt install rclone`, configure the remote, add `scripts/offsite_copy.sh` to the cron line with its own Healthchecks check (`docs/RUNBOOK.md` "Backups")
-- [ ] Check the Cloudflare dashboard for a Workers or Pages project left over from the deleted `wrangler.jsonc`
+- [ ] Delete the leftover `solus-vires` Cloudflare Worker (Workers & Pages > `solus-vires` > Settings > Delete). Found 2026-12-14: no custom domain on solusvires.com, but `https://solus-vires.royalty910.workers.dev/` still serves an old static copy of the site publicly, with no CSP and no `X-Robots-Tag: noindex`, and its repo connection adds a failing "Workers Builds" check to every PR. Confirm Routes is empty first; afterwards that URL should return an error
 - [x] On the droplet, delete the old unused copy at `/srv/solusvires` (done 2026-10-07; the live site runs from `/root/solusvires`)
 - [x] One checkout again: `~/Projects/solusvires` is on `main` with `phase2` as the working branch; the extra worktree is gone (2026-10-07). The stale local `dev` branch and the merged `lane/*` branches can be deleted with `git branch -D dev lane/a lane/b lane/c` when convenient
 

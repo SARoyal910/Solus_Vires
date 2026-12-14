@@ -157,6 +157,30 @@ heard of. Rolling back past P2-A15 after a newer migration has run means
 downgrading first, with the *new* image still in place:
 `docker compose run --rm api alembic downgrade <revision the old code knows>`.
 
+### Children's Resource Center deploy (done 2026-12-14)
+
+- **Droplet before this deploy:** `0eb4f11` ("alert-worker runs the api image
+  instead of its own build"), read with `git log --oneline -1` on the droplet
+  on 2026-12-14. That is the rollback point.
+- **Target:** `main` at `552bef5`, pushed 2026-12-14 via PR #18 (fast-forward;
+  `backend`, `web`, `scripts`, `browser` and `headers` CI jobs green).
+- **What it brings:** the three docs-only commits from 2026-10-07/08
+  (`1f81a2f`, `1ef47df`, `8c7e642`) and the children's center (`7d3f9f1`,
+  `121be23`, `552bef5`). Between `0eb4f11` and `552bef5` nothing changes in
+  `backend/`, `nginx/` or `docker-compose.yml`, and there is no new migration;
+  the only file outside `html/`, docs and tests is `scripts/probe_headers.sh`.
+- **Rollback:** on the droplet, `git checkout 0eb4f11 -- html scripts tests`
+  then `scripts/smoke.sh https://solusvires.com`. No container restart is
+  needed; nginx bind-mounts `html/`.
+- **Result:** `scripts/deploy.sh` finished at 18:36 UTC with `deploy finished: 552bef5`
+  and `SMOKE OK: https://solusvires.com` (headers on 35 paths including every
+  `/children/` page and `/plain/children/`, 60 paths returning 200, private
+  pages `no-store`, no third-party scripts). api and alert-worker were
+  recreated on a rebuilt image and came up healthy; db and web were left
+  running (web has no healthcheck, so `docker compose ps` shows no health
+  status for it). Cloudflare purge and the real-phone check are the owner's,
+  not recorded here yet.
+
 ### Next deploy: alert worker, email fallback, off-site backups (migration 0008)
 
 The first deploy of `main` after 2026-10-07 brings SCALE.md Stage 1 items 2
