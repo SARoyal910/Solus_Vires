@@ -34,7 +34,15 @@ admin password and no new authentication code. The page:
 - reads inside a Postgres `READ ONLY` transaction, so it cannot change data;
 - answers only requests addressed to `127.0.0.1` or `localhost`, so a web page
   open in your browser cannot reach it through DNS rebinding;
-- sends a strict CSP (no scripts at all), `no-store`, and `X-Frame-Options: DENY`.
+- loads only its own script and stylesheet (CSP `script-src 'self'`, no third-party code, no
+  `innerHTML`), sends `no-store`, and refuses to be framed (`X-Frame-Options: DENY`).
+
+The page is one console: a time-range picker (7, 30 or 90 days), "Needs attention" with
+critical/warning/info tags, headline numbers with sparklines and change against the previous
+period, daily activity and email charts (hover for the day's numbers, click a legend item to
+hide a series), a gauge per SCALE.md trigger, contacts, features in use, system and
+configuration. Auto-refresh every 60 seconds is off until you turn it on. The data comes from
+`GET /api/summary?days=7|30|90`.
 
 The script also passes in three facts only the host knows: disk use, the age of
 the newest file in `~/solusvires-backups` (change with `BACKUP_DIR`), and

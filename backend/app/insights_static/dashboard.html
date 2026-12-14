@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Insights · Solus Vires</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/dashboard.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" aria-label="Sections">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z"/></svg>
+      <div><strong>Solus Vires</strong><span>Insights</span></div>
+    </div>
+    <nav>
+      <a href="#overview" class="active"><span class="dot"></span>Overview</a>
+      <a href="#activity"><span class="dot"></span>Activity</a>
+      <a href="#triggers"><span class="dot"></span>Scale triggers</a>
+      <a href="#email"><span class="dot"></span>Email</a>
+      <a href="#people"><span class="dot"></span>Contacts &amp; features</a>
+      <a href="#system"><span class="dot"></span>System</a>
+      <a href="#traffic"><span class="dot"></span>Traffic</a>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="pill-local">● Local only · read-only</span>
+      <span id="schema" class="muted">schema –</span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <div class="crumb">Insights / Overview</div>
+        <h1>Site health &amp; usage</h1>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Time range">
+          <button type="button" data-days="7">7 days</button>
+          <button type="button" data-days="30" aria-pressed="true">30 days</button>
+          <button type="button" data-days="90">90 days</button>
+        </div>
+        <button type="button" id="auto" class="ghost" aria-pressed="false">Auto-refresh: off</button>
+        <button type="button" id="refresh" class="primary">Refresh</button>
+        <span id="updated" class="muted">Loading…</span>
+      </div>
+    </header>
+
+    <div id="error" class="error" hidden>
+      <strong>Couldn't load the numbers.</strong> <span id="error-text"></span>
+      <button type="button" id="retry" class="ghost">Try again</button>
+    </div>
+
+    <main class="grid" id="overview">
+      <section class="panel span-12" id="attention-panel">
+        <header><h2>Needs attention</h2><span id="attention-summary" class="muted"></span></header>
+        <ul id="attention" class="attention"><li class="skeleton"></li></ul>
+      </section>
+
+      <section class="kpis span-12" id="kpis" aria-label="Key numbers"></section>
+
+      <section class="panel span-8" id="activity">
+        <header><h2>Activity per day</h2><div id="activity-legend" class="legend"></div></header>
+        <div id="activity-chart" class="chart tall"><div class="skeleton block"></div></div>
+      </section>
+
+      <section class="panel span-4" id="safety">
+        <header><h2>Safety net right now</h2><span class="muted">check-ins &amp; alerts</span></header>
+        <div id="safety-body" class="rows"></div>
+      </section>
+
+      <section class="panel span-12" id="triggers">
+        <header><h2>Scale triggers</h2><span class="muted">SCALE.md §9 · watch at 75%, act past the line</span></header>
+        <div id="gauges" class="gauges"></div>
+      </section>
+
+      <section class="panel span-6" id="email">
+        <header><h2>Emails sent per day</h2><div id="email-legend" class="legend"></div></header>
+        <div id="email-head" class="headline"></div>
+        <div id="email-chart" class="chart"><div class="skeleton block"></div></div>
+      </section>
+
+      <section class="panel span-3" id="people">
+        <header><h2>Trusted contacts</h2></header>
+        <div id="contacts" class="donut-wrap"></div>
+      </section>
+
+      <section class="panel span-3">
+        <header><h2>Features in use</h2><span class="muted">% of accounts</span></header>
+        <div id="features" class="bars"></div>
+      </section>
+
+      <section class="panel span-6" id="system">
+        <header><h2>System</h2><span id="system-sub" class="muted"></span></header>
+        <div id="system-body" class="system"></div>
+      </section>
+
+      <section class="panel span-3">
+        <header><h2>Configuration</h2></header>
+        <ul id="config" class="config"></ul>
+      </section>
+
+      <section class="panel span-3" id="traffic">
+        <header><h2>Traffic</h2><span class="muted">from Cloudflare</span></header>
+        <div class="traffic">
+          <p>The site keeps no access logs, on purpose. Cloudflare counts requests at its edge without any script in
+            the page.</p>
+          <a class="primary link-button" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">
+            Open Cloudflare analytics ↗</a>
+          <p class="muted">solusvires.com → Analytics &amp; Logs → Traffic. What to read: docs/INSIGHTS.md.</p>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">Aggregates only. Nothing here names, addresses or singles out a person.</footer>
+  </div>
+</div>
+<div id="tooltip" class="tooltip" hidden></div>
+</body>
+</html>

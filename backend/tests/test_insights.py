@@ -12,7 +12,7 @@ from app.core.db import SessionLocal
 from app.insights_server import create_app
 from app.models import CheckinAlertLog, CheckinSchedule, TrustedContact, User
 from app.models.checkin import InviteEmail
-from app.services.insights import WEEKS_SHOWN, HostFacts, collect, trigger_status
+from app.services.insights import HostFacts, collect, trigger_status
 
 NOW = datetime.now(timezone.utc)
 SECRET_NAMES = ["river-otter-71", "quiet-lantern", "Aunt Rosa", "rosa.private@example.org"]
@@ -49,33 +49,40 @@ def _seed() -> None:
         db.commit()
 
 
-def _collect(**host):
+def _collect(range_days: int = 30, **host):
     with SessionLocal() as db:
-        return collect(db, get_settings(), host=HostFacts(**host), brevo_daily_cap=300, now=NOW)
+        return collect(db, get_settings(), host=HostFacts(**host), brevo_daily_cap=300, range_days=range_days, now=NOW)
 
 
-def test_empty_database_gives_zeros_and_full_weeks() -> None:
-    i = _collect()
-    assert i.accounts_total == 0 and i.alerts_7d == 0 and i.brevo_emails_7d == 0
-    assert len(i.signups_by_week) == WEEKS_SHOWN and all(w.count == 0 for w in i.signups_by_week)
-    assert i.signups_by_week[-1].week_start.weekday() == 0  # Monday
+def test_empty_database_gives_zeros_for_every_day() -> None:
+    i = _collect(range_days=7)
+    assert i.accounts_total == 0 and i.brevo_emails_7d == 0
+    assert len(i.days) == 7 and i.days[-1] == NOW.date()
+    assert all(v == 0 for series in i.daily.values() for v in series)
+    assert i.accounts_by_day == [0] * 7
 
 
 def test_counts_match_what_was_stored() -> None:
     _seed()
     i = _collect(disk_used_percent=41.0)
-    assert (i.accounts_total, i.accounts_new_7d, i.accounts_new_30d) == (2, 1, 1)
-    assert (i.accounts_active_30d, i.accounts_locked_now) == (1, 1)
+    assert (i.accounts_total, i.accounts_active_30d, i.accounts_locked_now) == (2, 1, 1)
     assert (i.schedules_active, i.schedules_overdue_now, i.schedules_in_alert) == (2, 1, 1)
     assert i.contacts_by_status == {"pending": 1, "accepted": 1}
     assert i.contacts_pending_over_7d == 1
-    assert (i.alerts_7d, i.stand_downs_7d) == (1, 1)
-    assert (i.alert_emails_7d, i.alert_emails_fallback_7d) == (5, 1)
-    assert i.invite_emails_24h == 1
-    # Brevo carried 5 alert emails minus 1 through Postmark, plus 1 invite.
-    assert i.brevo_emails_7d == 5
-    assert sum(w.count for w in i.alerts_by_week) == 2
-    assert sum(w.count for w in i.signups_by_week) == 2
+    # The last 30 days: one sign-up, two alerts (1 and 20 days ago), one stand-down.
+    assert (sum(i.daily["signups"]), sum(i.daily["alerts"]), sum(i.daily["stand_downs"])) == (1, 2, 1)
+    # Brevo carried (3 - 1) + 2 + 5 alert-log emails; Postmark the other 1.
+    assert (sum(i.daily["emails_brevo"]), sum(i.daily["emails_postmark"])) == (9, 1)
+    # The account made 40 days ago falls in the previous 30-day period.
+    assert i.previous["signups"] == 1
+    assert (i.accounts_by_day[0], i.accounts_by_day[-1]) == (1, 2)
+    # Last 7 days for the Brevo trigger: 3 + 2 alert emails, minus 1 via Postmark, plus 1 invite.
+    assert (i.brevo_emails_7d, i.alert_emails_fallback_7d, i.invite_emails_24h) == (5, 1, 1)
+
+
+def test_only_the_offered_ranges() -> None:
+    with pytest.raises(ValueError):
+        _collect(range_days=13)
 
 
 def test_collect_cannot_write() -> None:
@@ -91,9 +98,11 @@ def test_triggers_and_attention_read_the_numbers() -> None:
     by_name = {t.name: t for t in i.triggers}
     assert by_name["Accounts"].value == 2
     assert by_name["Droplet disk"].status == "unknown"
-    assert any("went through Postmark" in item for item in i.attention)
-    assert any("waited over a week" in item for item in i.attention)
-    assert any("scripts/insights.sh" in item for item in i.attention)
+    texts = {a.level: [] for a in i.attention}
+    for a in i.attention:
+        texts[a.level].append(a.text)
+    assert any("went through Postmark" in t for t in texts["warning"])
+    assert any("waited over a week" in t for t in texts["info"])
 
 
 def test_trigger_status_edges() -> None:
@@ -110,28 +119,39 @@ def local_client() -> TestClient:
     return TestClient(create_app(), base_url="http://127.0.0.1:8200")
 
 
-def test_page_shows_aggregates_and_nothing_personal(local_client: TestClient) -> None:
+def test_summary_is_aggregates_and_nothing_personal(local_client: TestClient) -> None:
     _seed()
-    response = local_client.get("/")
-    assert response.status_code == 200
-    assert "Needs attention" in response.text and "Scale triggers" in response.text
-    for secret in SECRET_NAMES:
-        assert secret not in response.text
+    for days in (7, 30, 90):
+        response = local_client.get(f"/api/summary?days={days}")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["days"]) == days and data["accounts_total"] == 2
+        for secret in SECRET_NAMES:
+            assert secret not in response.text
+    assert local_client.get("/api/summary?days=13").status_code == 400
 
 
-def test_page_headers_lock_it_down(local_client: TestClient) -> None:
+def test_page_and_assets(local_client: TestClient) -> None:
+    page = local_client.get("/")
+    assert page.status_code == 200 and "/static/dashboard.js" in page.text
+    assert local_client.get("/static/dashboard.js").headers["content-type"].startswith("text/javascript")
+    assert local_client.get("/static/dashboard.css").headers["content-type"].startswith("text/css")
+    assert local_client.get("/static/dashboard.html").status_code == 404
+    assert local_client.get("/static/..%2Finsights_server.py").status_code == 404
+
+
+def test_headers_lock_it_down(local_client: TestClient) -> None:
     response = local_client.get("/")
     csp = response.headers["content-security-policy"]
-    assert "default-src 'none'" in csp and "script-src" not in csp
+    assert "default-src 'none'" in csp and "script-src 'self'" in csp and "unsafe" not in csp
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-frame-options"] == "DENY"
-    assert local_client.get("/insights.css").headers["content-type"].startswith("text/css")
 
 
 def test_refuses_other_hosts_and_writes() -> None:
     # A rebinding attack arrives with the attacker's hostname in Host.
     rebound = TestClient(create_app(), base_url="http://attacker.example:8200")
-    assert rebound.get("/").status_code == 400
+    assert rebound.get("/api/summary").status_code == 400
     local = TestClient(create_app(), base_url="http://localhost:8200")
-    assert local.post("/").status_code == 405
+    assert local.post("/api/summary").status_code == 405
     assert local.get("/docs").status_code == 404
