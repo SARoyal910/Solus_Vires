@@ -370,6 +370,10 @@ Kept for the record.
 
 ## Monitoring
 
+For the weekly look at usage, the email budget and the SCALE.md triggers, run
+`scripts/insights.sh` on the droplet and open it through an SSH tunnel
+(`docs/INSIGHTS.md`). It is local-only and read-only.
+
 Two free services watch the site from outside and email the owner,
 **Steven Royal**, when something stops (P2-F2). Neither sees any visitor or
 survivor data: one fetches a public health URL, the other only receives an
