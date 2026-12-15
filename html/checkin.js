@@ -17,9 +17,19 @@
     }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new Error(body.detail || "Request failed.");
+      throw new Error(detailText(body.detail) || "Request failed.");
     }
     return res.json();
+  }
+
+  // FastAPI sends a string for our own errors and a list for field
+  // validation ("Value error, Use letters..."); show a sentence either way.
+  function detailText(detail) {
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail[0] && typeof detail[0].msg === "string") {
+      return detail[0].msg.replace(/^Value error, /, "");
+    }
+    return "";
   }
 
   function fmtDate(iso) {
@@ -120,7 +130,13 @@
 
   // The survivor's message to contacts (P3-I2). Readable by the server at
   // alert time, and the card says so.
+  // The name a contact sees is encrypted with the same server key as the
+  // message to contacts, so both are available or neither is.
+  let knownAsAvailable = false;
+
   function renderContactNote(schedule) {
+    knownAsAvailable = Boolean(schedule.contact_note_available);
+    document.getElementById("known-as-field").hidden = !knownAsAvailable;
     const form = document.getElementById("contact-note-form");
     const off = !schedule.contact_note_available;
     document.getElementById("contact-note-off").hidden = !off;
@@ -166,6 +182,8 @@
     const email = document.createElement("p");
     email.textContent = contact.contact_email;
     card.appendChild(email);
+
+    if (knownAsAvailable) card.appendChild(knownAsBlock(contact));
 
     const devices = contact.subscribed_devices === 1 ? "1 device" : `${contact.subscribed_devices} devices`;
     const statusLabels = {
@@ -235,6 +253,89 @@
     card.appendChild(actions);
     card.appendChild(actionStatus);
     return card;
+  }
+
+  // "Their emails call you: Sam", with a small form to change it.
+  function knownAsBlock(contact) {
+    const block = document.createElement("div");
+    block.className = "known-as";
+
+    const line = document.createElement("p");
+    const label = document.createElement("span");
+    label.className = "known-as-label";
+    label.textContent = "Their emails call you: ";
+    const value = document.createElement("strong");
+    value.textContent = contact.known_as || "your username";
+    line.append(label, value);
+
+    const changeBtn = document.createElement("button");
+    changeBtn.type = "button";
+    changeBtn.className = "btn small";
+    changeBtn.textContent = contact.known_as ? "Change name" : "Use a name they know";
+    changeBtn.setAttribute("aria-expanded", "false");
+
+    const form = document.createElement("form");
+    form.className = "known-as-form";
+    form.hidden = true;
+    const inputLabel = document.createElement("label");
+    inputLabel.textContent = `Your name, as ${contact.nickname} knows you`;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.name = "known_as";
+    input.maxLength = 60;
+    input.autocomplete = "off";
+    input.value = contact.known_as || "";
+    inputLabel.appendChild(input);
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = "Leave it blank to go back to your username. It's used from their next email on.";
+    const formActions = document.createElement("div");
+    formActions.className = "actions";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "btn small primary";
+    saveBtn.textContent = "Save name";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn small";
+    cancelBtn.textContent = "Cancel";
+    formActions.append(saveBtn, cancelBtn);
+    const formStatus = document.createElement("p");
+    formStatus.className = "status";
+    formStatus.setAttribute("aria-live", "polite");
+    form.append(inputLabel, hint, formActions, formStatus);
+
+    function setOpen(open) {
+      form.hidden = !open;
+      changeBtn.hidden = open;
+      changeBtn.setAttribute("aria-expanded", String(open));
+      if (open) input.focus();
+      else changeBtn.focus();
+    }
+    changeBtn.addEventListener("click", () => setOpen(true));
+    cancelBtn.addEventListener("click", () => {
+      input.value = contact.known_as || "";
+      formStatus.textContent = "";
+      setOpen(false);
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      saveBtn.disabled = true;
+      formStatus.textContent = "Saving…";
+      try {
+        await api(`/api/checkin/contacts/${contact.id}/known-as`, {
+          method: "PUT",
+          body: JSON.stringify({ known_as: input.value }),
+        });
+        await loadContacts();
+      } catch (e) {
+        saveBtn.disabled = false;
+        formStatus.textContent = e.message || "Couldn't save the name right now.";
+      }
+    });
+
+    block.append(line, changeBtn, form);
+    return block;
   }
 
   async function loadContacts() {
@@ -308,6 +409,7 @@
         body: JSON.stringify({
           nickname: form.nickname.value,
           contact_email: form.contact_email.value,
+          ...(knownAsAvailable && form.known_as.value.trim() ? { known_as: form.known_as.value } : {}),
         }),
       });
       form.reset();

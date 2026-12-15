@@ -32,9 +32,13 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [ ] Decide whether the children's section needs a Spanish version before launch
 
 **Notes journal and PIN-change guard (built 2026-12-15, on `main`, not deployed)**
-- [ ] Deploy with `scripts/deploy.sh` (api and static; no migration, no new env var). Pages and api must go out together: a tab left open from before the deploy gets "Unable to add this entry" on its next save until it is reloaded
+- [x] Deploy with `scripts/deploy.sh`: went out 2026-12-15 with `f056a8b` (the new `checkin-duration.js` is served live). The owner hasn't yet reported the `SMOKE OK` line or `alembic current` = `0013`
 - [ ] Find out why one account's entries showed as an empty list on 2026-12-15. Signed in on `/log.html`, in the browser console: `fetch("/api/evidence/entries",{credentials:"include"}).then(async r=>{const t=await r.text();let n;try{n=JSON.parse(t).length}catch{n="not JSON"}console.log(r.status,n)})`. 200 and a count above 0 means the new error/retry state covers it; 5xx or "not JSON" means a server problem to look into
 - [ ] On a real phone after the deploy: photos picked in several goes stay in the tray, entries open and close, and a PIN changed on another device locks the phone and brings the draft back
+
+**Name a contact knows you by, private contact labels, invisible contact cards (built 2026-12-15, on `main`, not deployed)**
+- [ ] Deploy with `scripts/deploy.sh`. It has a migration (`0014`, adds `trusted_contacts.known_as`), so keep the backup step. No new env var: the name is encrypted with the existing `CONTACT_NOTE_KEY`
+- [ ] After the deploy: on Check-ins, your contact cards are visible again (they were hidden by the scroll fade-in), set "Their emails call you" on your own contact, press Resend invite, and check that the email says that name and that the To line shows only the address
 
 **Decisions**
 - [ ] Pick a public contact address and a reply window, then set `CONTACT_INBOX_EMAIL` (the form is built and stays off until then; the default wording says 7 days) (P2-C5)

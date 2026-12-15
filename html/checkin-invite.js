@@ -63,19 +63,19 @@
 
   function render(info) {
     if (info.status === "pending") {
-      document.getElementById("username-pending").textContent = info.survivor_username;
+      document.getElementById("username-pending").textContent = info.survivor_name;
       showState("invite");
     } else if (info.status === "accepted") {
-      document.getElementById("username-accepted").textContent = info.survivor_username;
+      document.getElementById("username-accepted").textContent = info.survivor_name;
       document.getElementById("already-subscribed-note").hidden = info.subscribed_devices === 0;
       document.getElementById("ios-note").hidden = !(isIOS() && !isStandalone());
       renderAlert(info);
       showState("accepted");
     } else if (info.status === "declined") {
-      document.getElementById("username-declined").textContent = info.survivor_username;
+      document.getElementById("username-declined").textContent = info.survivor_name;
       showState("declined");
     } else if (info.status === "revoked") {
-      document.getElementById("username-revoked").textContent = info.survivor_username;
+      document.getElementById("username-revoked").textContent = info.survivor_name;
       showState("revoked");
     } else {
       showState("invalid");
@@ -90,12 +90,12 @@
       box.hidden = true;
       return;
     }
-    for (const el of box.querySelectorAll(".alert-username")) el.textContent = info.survivor_username;
+    for (const el of box.querySelectorAll(".alert-username")) el.textContent = info.survivor_name;
     const hours = alert.hours_overdue;
     const overdue = hours < 1 ? "less than an hour" : hours === 1 ? "about an hour" : `about ${hours} hours`;
     const nth = alert.alert_number === 1 ? "This is the first alert." : `This is alert number ${alert.alert_number}.`;
     document.getElementById("alert-now-summary").textContent =
-      `${info.survivor_username} is ${overdue} past their check-in time. ${nth} It repeats every ${alert.repeat_hours} hours until they check in.`;
+      `${info.survivor_name} is ${overdue} past their check-in time. ${nth} It repeats every ${alert.repeat_hours} hours until they check in.`;
     const noteBlock = document.getElementById("alert-note-block");
     noteBlock.hidden = !alert.note;
     document.getElementById("alert-note").textContent = alert.note || "";

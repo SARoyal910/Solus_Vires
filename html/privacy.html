@@ -85,7 +85,8 @@
         <article class="card">
           <h2>If you use check-ins, we also store</h2>
           <ul>
-            <li>Each trusted contact's nickname and email address, and whether they accepted</li>
+            <li>Each trusted contact's nickname and email address, and whether they accepted. The nickname is only for you: it isn't sent to them or to our email provider.</li>
+            <li>If you give one, the name a contact knows you by, which their emails use instead of your username. Like your message to contacts, it's kept scrambled in the database, but the server can unscramble it to put it in their emails, so treat it as something we could read.</li>
             <li>Your schedule and when you last checked in</li>
             <li>If you write one, your message to your contacts. This one is different from your notes: we keep it scrambled in the database, but the server can unscramble it, because it has to put it in an alert email. Treat it as something we could read.</li>
             <li>While alerts are going out, how many contacts have pressed "I've got this" (a count, not who)</li>
@@ -109,7 +110,7 @@
           <h2>Could reveal</h2>
           <ul>
             <li>That an account with your username exists, and when it was created and last used</li>
-            <li>Your trusted contacts' nicknames and email addresses</li>
+            <li>Your trusted contacts' nicknames and email addresses, and the name each one knows you by if you gave one</li>
             <li>Your check-in schedule and times, your message to your contacts if you wrote one, and the last 90 days of alert history (unless you cleared it)</li>
             <li>How many notes and photos you have, how large each photo is, and when they were saved (not what they say or show)</li>
             <li>Whether you've saved a safety plan, and when it was last changed (not what's in it)</li>
@@ -144,7 +145,7 @@
         </article>
         <article class="card">
           <h2>Brevo</h2>
-          <p>Sends check-in invitations, alerts, and "all clear" messages by email. It receives the contact's email address and your username, which appears in the message. It also carries contact-form messages to our inbox, including whatever you write in them.</p>
+          <p>Sends check-in invitations, alerts, and "all clear" messages by email. It receives the contact's email address and the name the message uses for you: your username, or the name you gave that contact. It also carries contact-form messages to our inbox, including whatever you write in them.</p>
         </article>
         <article class="card">
           <h2>Browser push services</h2>

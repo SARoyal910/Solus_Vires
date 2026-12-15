@@ -1,18 +1,49 @@
+import unicodedata
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+KNOWN_AS_MAX = 60
+
+
+def clean_known_as(value: str | None) -> str | None:
+    """The name a contact knows the survivor by: plain text on one line, or None.
+
+    It goes into email subjects and bodies and a push notification, so no
+    control or formatting characters (newlines, right-to-left overrides) that
+    could break a header or disguise the text. Spaces are collapsed.
+    """
+    if value is None:
+        return None
+    text = " ".join(value.split())
+    if any(unicodedata.category(ch).startswith("C") for ch in text):
+        raise ValueError("Use letters, numbers and ordinary punctuation only.")
+    return text or None
 
 
 class TrustedContactCreate(BaseModel):
     nickname: str = Field(min_length=1, max_length=80)
     contact_email: EmailStr
+    # Optional. Shown to this contact instead of the username.
+    known_as: str | None = Field(default=None, max_length=KNOWN_AS_MAX)
+
+    _clean = field_validator("known_as")(clean_known_as)
+
+
+class KnownAsRequest(BaseModel):
+    # Empty clears it, and emails go back to the username.
+    known_as: str = Field(max_length=KNOWN_AS_MAX)
+
+    _clean = field_validator("known_as")(clean_known_as)
 
 
 class TrustedContactResponse(BaseModel):
     id: uuid.UUID
     nickname: str
     contact_email: str
+    # The name their emails use for the survivor; None means the username.
+    known_as: str | None = None
     status: str
     invited_at: datetime
     responded_at: datetime | None
@@ -62,7 +93,8 @@ class AlertContext(BaseModel):
 
 
 class InviteInfoResponse(BaseModel):
-    survivor_username: str
+    # The name this contact knows the survivor by, or the username when none was given.
+    survivor_name: str
     status: str
     subscribed_devices: int
     # Present only while the survivor is overdue and alerts have gone out, and

@@ -14,6 +14,7 @@ from ..schemas.checkin import (
     AlertLogEntryResponse,
     ContactNoteRequest,
     InviteInfoResponse,
+    KnownAsRequest,
     PushSubscriptionRequest,
     ScheduleResponse,
     ScheduleUpdateRequest,
@@ -36,6 +37,7 @@ def _contact_response(db: Session, contact) -> TrustedContactResponse:
         id=contact.id,
         nickname=contact.nickname,
         contact_email=contact.contact_email,
+        known_as=service.read_known_as(contact),
         status=contact.status,
         invited_at=contact.invited_at,
         responded_at=contact.responded_at,
@@ -88,6 +90,18 @@ async def remove_contact(
 ) -> dict[str, bool]:
     service.remove_contact(db, user, contact_id)
     return {"ok": True}
+
+
+@router.put("/contacts/{contact_id}/known-as", response_model=TrustedContactResponse)
+async def set_known_as(
+    contact_id: uuid.UUID,
+    payload: KnownAsRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> TrustedContactResponse:
+    """The name this contact's emails use for the survivor; empty goes back to the username."""
+    contact = service.set_known_as(db, user, contact_id, payload.known_as)
+    return _contact_response(db, contact)
 
 
 @router.post("/contacts/{contact_id}/resend", response_model=TrustedContactResponse)
@@ -178,7 +192,7 @@ async def get_invite(token: str, db: Session = Depends(get_db)) -> InviteInfoRes
     contact, user = service.get_invite(db, token)
     alert = service.alert_context(db, contact)
     return InviteInfoResponse(
-        survivor_username=user.username,
+        survivor_name=service.shown_name(contact, user),
         status=contact.status,
         subscribed_devices=service.subscribed_device_count(db, contact.id),
         alert=AlertContext(**alert) if alert else None,

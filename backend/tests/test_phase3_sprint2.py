@@ -106,7 +106,7 @@ def test_invite_shows_alert_context_only_while_alerts_go_out(settings_env, monke
     assert alert["repeat_hours"] == 6
     # D12: nothing beyond the allowed fields.
     assert set(alert) == {"alert_number", "hours_overdue", "first_alert_at", "note", "acknowledged_by", "repeat_hours"}
-    assert set(info) == {"survivor_username", "status", "subscribed_devices", "alert"}
+    assert set(info) == {"survivor_name", "status", "subscribed_devices", "alert"}
 
     # Checking in ends the episode for every contact.
     s.post("/api/checkin/schedule/checkin")

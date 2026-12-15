@@ -1,9 +1,9 @@
 """Encryption at rest for the few things the server must be able to read (P3-I2).
 
 Almost everything a survivor writes is encrypted in the browser and never
-readable here. The exception is the note a survivor leaves for their trusted
-contacts: it has to go into an alert email at alert time, so the server must
-decrypt it then. This module keeps it AES-GCM encrypted in the database under
+readable here. The exceptions are the note a survivor leaves for their trusted
+contacts and the name each contact knows them by (trusted_contacts.known_as):
+both go into emails, so the server must decrypt them then. This module keeps it AES-GCM encrypted in the database under
 CONTACT_NOTE_KEY, so a copy of the database alone does not reveal it. It is a
 smaller promise than the notes vault's and the privacy page says so.
 

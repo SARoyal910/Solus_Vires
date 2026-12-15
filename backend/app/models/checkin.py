@@ -24,6 +24,9 @@ class TrustedContact(Base):
     )
     nickname: Mapped[str] = mapped_column(String(80), nullable=False)
     contact_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    # The name this contact knows the survivor by, encrypted at rest (at_rest.py);
+    # None means emails use the username. Read it through CheckinService.shown_name.
+    known_as: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
     invited_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     responded_at: Mapped[datetime | None] = mapped_column(nullable=True)

@@ -93,7 +93,7 @@
         <div class="section-head">
           <p class="eyebrow">Who gets alerted</p>
           <h2>Trusted contacts</h2>
-          <p>They'll see your username, not this device or what you've written elsewhere on the site. They must accept before they can receive anything.</p>
+          <p>Their emails name you by your username, or by the name you give them below. They never see this device or what you've written elsewhere on the site. They must accept before they can receive anything.</p>
         </div>
 
         <article class="card">
@@ -107,6 +107,13 @@
               Their email
               <input type="email" name="contact_email" required autocomplete="off">
             </label>
+            <div id="known-as-field">
+              <label>
+                Your name, as they know you (optional)
+                <input type="text" name="known_as" maxlength="60" autocomplete="off" aria-describedby="known-as-hint">
+              </label>
+              <p id="known-as-hint" class="hint">So they know the alerts are really about you. Their emails use this instead of your username. Anyone who can read their email will see it, so use a name you're comfortable with there. Leave it blank to use your username.</p>
+            </div>
             <button type="submit" class="btn primary">Send invite</button>
             <p id="add-contact-status" class="status" aria-live="polite"></p>
           </form>

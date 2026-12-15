@@ -68,7 +68,7 @@ def test_invite_link_flow():
 
     token = make_contact_token(uuid.UUID(contact["id"]))
     info = survivor.get(f"/api/checkin/invite/{token}").json()
-    assert info["survivor_username"] == "survivor_a"
+    assert info["survivor_name"] == "survivor_a"
 
     assert survivor.post(f"/api/checkin/invite/{token}/accept").status_code == 200
     assert survivor.get("/api/checkin/contacts").json()[0]["status"] == "accepted"

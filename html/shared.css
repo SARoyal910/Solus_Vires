@@ -2004,3 +2004,25 @@ html.theme-plain .reveal-ready .reveal {
 .verify-item.verify-ok { border-color: #3fbf7f; }
 .verify-item.verify-bad { border-color: var(--danger); }
 .verify-results ul { padding-left: 1.2rem; }
+
+/* Check-ins: the name a contact knows the survivor by (checkin.js knownAsBlock). */
+.known-as {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin: 0 0 0.75rem;
+}
+
+.known-as p {
+  margin: 0;
+}
+
+.known-as-label {
+  color: var(--muted);
+}
+
+.known-as-form {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}

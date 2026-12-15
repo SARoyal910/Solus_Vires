@@ -57,7 +57,9 @@ def _parse_contact_token(token: str) -> uuid.UUID:
     return contact_id
 
 
-def _invite_email_html(username: str, accept_url: str, base_url: str) -> str:
+def _invite_email_html(name: str, accept_url: str, base_url: str) -> str:
+    # `name` may be text the survivor typed (known_as), so it is escaped here.
+    username = html_escape(name)
     return f"""
     <p>{username} has added you as a <strong>safety check-in contact</strong> on Solus Vires,
     a private safety resource site.</p>
@@ -81,8 +83,9 @@ def _alert_label(number: int) -> str:
 
 
 def _alert_email_html(
-    username: str, manage_url: str, base_url: str, repeat_hours: int, number: int = 1, note: str | None = None
+    name: str, manage_url: str, base_url: str, repeat_hours: int, number: int = 1, note: str | None = None
 ) -> str:
+    username = html_escape(name)
     repeat_line = (
         "" if number <= 1 else f"<p>This is alert number {number}: {username} still hasn't checked in.</p>"
     )
@@ -105,7 +108,8 @@ def _alert_email_html(
     """.strip()
 
 
-def _stand_down_email_html(username: str, manage_url: str, base_url: str, reason: str) -> str:
+def _stand_down_email_html(name: str, manage_url: str, base_url: str, reason: str) -> str:
+    username = html_escape(name)
     if reason == "turned_off":
         what = f"{username} has turned off their check-in schedule, so the missed check-in alerts have stopped."
     else:
@@ -159,27 +163,74 @@ class CheckinService:
         db.add(InviteEmail(user_id=user.id))
         db.commit()
         accept_url = f"{settings.public_base_url}/checkin-invite.html?token={make_contact_token(contact.id)}"
+        name = self.shown_name(contact, user)
         send_email(
             to_email=contact.contact_email,
-            to_name=contact.nickname,
-            subject=f"{user.username} added you as a safety check-in contact",
-            html_content=_invite_email_html(user.username, accept_url, settings.public_base_url),
+            # Never the nickname: the page promises only the survivor sees it.
+            to_name="",
+            subject=f"{name} added you as a safety check-in contact",
+            html_content=_invite_email_html(name, accept_url, settings.public_base_url),
         )
 
     def add_contact(self, db: Session, user: User, payload: TrustedContactCreate) -> TrustedContact:
         self._check_invite_cap(db, user)
         contact = TrustedContact(
+            # Set here, not at flush: known_as is encrypted bound to this id.
+            id=uuid.uuid4(),
             user_id=user.id,
             nickname=payload.nickname.strip(),
             contact_email=str(payload.contact_email).strip(),
             status="pending",
         )
+        self._seal_known_as(contact, payload.known_as)
         db.add(contact)
         db.commit()
         db.refresh(contact)
 
         self._send_invite_email(db, user, contact)
         logger.info("trusted_contact_invited")
+        return contact
+
+    # ---------- The name a contact knows the survivor by ----------
+
+    @staticmethod
+    def _known_as_binding(contact: TrustedContact) -> str:
+        return f"known_as:{contact.id}"
+
+    def _seal_known_as(self, contact: TrustedContact, value: str | None) -> None:
+        """Stores the name encrypted at rest; None or empty clears it (emails use the username)."""
+        if not value:
+            contact.known_as = None
+            return
+        if not at_rest.enabled():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Choosing the name a contact sees isn't available on this server yet.",
+            )
+        contact.known_as = at_rest.encrypt_text(value, associated=self._known_as_binding(contact))
+
+    @classmethod
+    def read_known_as(cls, contact: TrustedContact) -> str | None:
+        """The decrypted name, or None when unset or unreadable (a missing or changed key)."""
+        if not contact.known_as or not at_rest.enabled():
+            return None
+        try:
+            return at_rest.decrypt_text(contact.known_as, associated=cls._known_as_binding(contact))
+        except Exception:
+            logger.warning("checkin_known_as_unreadable")
+            return None
+
+    @classmethod
+    def shown_name(cls, contact: TrustedContact, user: User) -> str:
+        """How this contact's emails, push and invite page name the survivor."""
+        return cls.read_known_as(contact) or user.username
+
+    def set_known_as(self, db: Session, user: User, contact_id: uuid.UUID, value: str | None) -> TrustedContact:
+        contact = self._get_owned_contact(db, user, contact_id)
+        self._seal_known_as(contact, value)
+        db.commit()
+        db.refresh(contact)
+        logger.info("trusted_contact_known_as_set" if value else "trusted_contact_known_as_cleared")
         return contact
 
     def _get_owned_contact(self, db: Session, user: User, contact_id: uuid.UUID) -> TrustedContact:
@@ -485,9 +536,13 @@ class CheckinService:
     # ---------- Background alert loop ----------
 
     def _notify_contacts(
-        self, db: Session, user: User, *, push_title: str, push_body: str, subject: str, html_for
+        self, db: Session, user: User, *, push_title: str, push_body_for, subject_for, html_for
     ) -> CheckinAlertLog:
-        """Pushes to every device and emails every accepted contact; returns counts for the log."""
+        """Pushes to every device and emails every accepted contact; returns counts for the log.
+
+        push_body_for(name), subject_for(name) and html_for(manage_url, name)
+        are called per contact, with the name that contact knows the survivor by.
+        """
         settings = get_settings()
         contacts = (
             db.query(TrustedContact)
@@ -505,6 +560,7 @@ class CheckinService:
         now = datetime.now(timezone.utc)
         dead_endpoints: set[str] = set()
         for contact in contacts:
+            name = self.shown_name(contact, user)
             for sub in list(contact.subscriptions):
                 if sub.endpoint in dead_endpoints:
                     entry.pushes_failed += 1
@@ -513,7 +569,7 @@ class CheckinService:
                     delivered = send_push(
                         sub,
                         title=push_title,
-                        body=push_body,
+                        body=push_body_for(name),
                         url=f"{settings.public_base_url}/if-you-get-an-alert.html",
                     )
                 except PushSubscriptionExpired:
@@ -540,9 +596,9 @@ class CheckinService:
             manage_url = f"{settings.public_base_url}/checkin-invite.html?token={make_contact_token(contact.id)}"
             carried_by = send_email(
                 to_email=contact.contact_email,
-                to_name=contact.nickname,
-                subject=subject,
-                html_content=html_for(manage_url),
+                to_name="",
+                subject=subject_for(name),
+                html_content=html_for(manage_url, name),
             )
             if carried_by:
                 entry.emails_sent += 1
@@ -561,13 +617,13 @@ class CheckinService:
             db,
             user,
             push_title=f"Solus Vires {label.lower()}",
-            push_body=(
-                f"{user.username} missed a scheduled check-in. This repeats "
+            push_body_for=lambda name: (
+                f"{name} missed a scheduled check-in. This repeats "
                 f"{_repeat_phrase(settings.checkin_alert_repeat_hours)} until they check in."
             ),
-            subject=f"{label}: {user.username} missed a check-in",
-            html_for=lambda manage_url: _alert_email_html(
-                user.username,
+            subject_for=lambda name: f"{label}: {name} missed a check-in",
+            html_for=lambda manage_url, name: _alert_email_html(
+                name,
                 manage_url,
                 settings.public_base_url,
                 settings.checkin_alert_repeat_hours,
@@ -595,19 +651,15 @@ class CheckinService:
                 user = db.get(User, user_id)
                 if user is None:
                     return
-                body = (
-                    f"{user.username} turned off check-ins. Alerts have stopped."
-                    if reason == "turned_off"
-                    else f"{user.username} checked in. Alerts have stopped."
-                )
+                what = "turned off check-ins" if reason == "turned_off" else "checked in"
                 entry = self._notify_contacts(
                     db,
                     user,
                     push_title="Solus Vires: alerts stopped",
-                    push_body=body,
-                    subject=f"{user.username} " + ("turned off check-ins" if reason == "turned_off" else "checked in"),
-                    html_for=lambda manage_url: _stand_down_email_html(
-                        user.username, manage_url, settings.public_base_url, reason
+                    push_body_for=lambda name: f"{name} {what}. Alerts have stopped.",
+                    subject_for=lambda name: f"{name} {what}",
+                    html_for=lambda manage_url, name: _stand_down_email_html(
+                        name, manage_url, settings.public_base_url, reason
                     ),
                 )
                 entry.kind = "turned_off" if reason == "turned_off" else "stand_down"
