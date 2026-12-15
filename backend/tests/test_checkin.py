@@ -259,3 +259,29 @@ def test_repeat_alerts_resend_email_after_the_repeat_window(monkeypatch):
         db.commit()
     CheckinService().run_due_alerts_once()
     assert len(emails) == 2
+
+
+@pytest.mark.parametrize(
+    ("interval_hours", "grace_hours", "expected"),
+    [
+        (1, 0, 200),  # shortest schedule, no extra time
+        (336, 168, 200),  # 14 days, 7 days of extra time
+        (8, 2, 200),  # any whole hour in between
+        (0, 6, 422),
+        (337, 6, 422),
+        (24, -1, 422),
+        (24, 169, 422),
+        (1.5, 6, 422),
+    ],
+)
+def test_schedule_accepts_any_whole_hour_within_limits(interval_hours, grace_hours, expected):
+    """html/checkin-duration.js offers exactly this range; the server is the real check."""
+    survivor = register_and_login("survivor_a")
+    response = survivor.put(
+        "/api/checkin/schedule",
+        json={"active": False, "interval_hours": interval_hours, "grace_hours": grace_hours},
+    )
+    assert response.status_code == expected
+    if expected == 200:
+        saved = survivor.get("/api/checkin/schedule").json()
+        assert (saved["interval_hours"], saved["grace_hours"]) == (interval_hours, grace_hours)

@@ -95,7 +95,7 @@ No new infrastructure or scheduler dependency: `backend/app/main.py` starts a si
 
 ## Frontend
 
-- **`html/checkin.html`** — survivor-facing: schedule on/off + interval/grace period, "I'm OK" button, add/remove/resend trusted contacts. Linked from `account.html` ("Manage check-ins") and `emergency.html`, not from the main nav — same discoverability pattern as `log.html`.
+- **`html/checkin.html`** — survivor-facing: schedule on/off + interval/grace period (any whole number of hours or days: interval 1 hour to 14 days, extra time 0 hours to 7 days, the same limits the API enforces; `html/checkin-duration.js`, `tests/browser/checkin_schedule.mjs`; before 2026-12-15 these were fixed choices), "I'm OK" button, add/remove/resend trusted contacts. Linked from `account.html` ("Manage check-ins") and `emergency.html`, not from the main nav — same discoverability pattern as `log.html`.
 - **`html/checkin-invite.html`** — the contact-facing page for every state (pending/accepted/declined/revoked/invalid token), including the push opt-in flow with an explicit iOS "Add to Home Screen" instruction when needed.
 - **`html/sw.js`** — the service worker, registered only from the contact's browser (`checkin-invite.js`), handling `push` and `notificationclick`.
 - **`html/checkin.js`**, **`html/checkin-invite.js`** — plain JS, no build step, matching the rest of this codebase.

@@ -29,11 +29,69 @@
 
   let alertsSent = 0;
 
+  // ---------- Schedule durations: any whole number of hours or days ----------
+
+  const D = window.CheckinDuration;
+
+  function setDuration(form, kind, hours) {
+    const { value, unit } = D.fromHours(hours);
+    form[`${kind}_value`].value = String(value);
+    form[`${kind}_unit`].value = unit;
+    syncLimits(form, kind);
+    syncUnitWords(form, kind);
+  }
+
+  // The number box's max follows the unit, so the browser's own stepper
+  // and hints stay inside what the server accepts.
+  function syncLimits(form, kind) {
+    const { min, max } = D.LIMITS[kind];
+    const days = form[`${kind}_unit`].value === "days";
+    const input = form[`${kind}_value`];
+    input.min = String(days ? Math.max(min === 0 ? 0 : 1, Math.ceil(min / 24)) : min);
+    input.max = String(days ? Math.floor(max / 24) : max);
+  }
+
+  // "1 day", "1 hour": the unit choices follow the number.
+  function syncUnitWords(form, kind) {
+    const value = form[`${kind}_value`].value.trim();
+    for (const option of form[`${kind}_unit`].options) option.textContent = D.unitWord(value, option.value);
+  }
+
+  function readDuration(form, kind) {
+    return D.toHours(form[`${kind}_value`].value, form[`${kind}_unit`].value, kind);
+  }
+
+  // "Check in at least every 8 hours. If you miss one, your trusted contacts
+  // are alerted 2 hours later." Says nothing until both make sense.
+  function renderSummary(form) {
+    const interval = readDuration(form, "interval");
+    const grace = readDuration(form, "grace");
+    const summary = document.getElementById("schedule-summary");
+    if (interval === null || grace === null) {
+      summary.textContent = "";
+      return;
+    }
+    const when = grace === 0 ? "as soon as it's missed" : `${D.phrase(grace)} after it was due`;
+    let text = `You'd check in at least every ${D.phrase(interval)}. If you miss one, your trusted contacts are alerted ${when}.`;
+    if (interval < 12) text += " A schedule this short means checking in overnight too.";
+    summary.textContent = text;
+  }
+
+  (() => {
+    const form = document.getElementById("schedule-form");
+    for (const kind of ["interval", "grace"]) {
+      form[`${kind}_unit`].addEventListener("change", () => { syncLimits(form, kind); renderSummary(form); });
+      form[`${kind}_value`].addEventListener("input", () => { syncUnitWords(form, kind); renderSummary(form); });
+    }
+    renderSummary(form);
+  })();
+
   async function loadSchedule() {
     const schedule = await api("/api/checkin/schedule");
     const form = document.getElementById("schedule-form");
-    form.interval_hours.value = String(schedule.interval_hours);
-    form.grace_hours.value = String(schedule.grace_hours);
+    setDuration(form, "interval", schedule.interval_hours);
+    setDuration(form, "grace", schedule.grace_hours);
+    renderSummary(form);
     form.active.checked = schedule.active;
 
     alertsSent = schedule.alerts_sent || 0;
@@ -196,16 +254,24 @@
   document.getElementById("schedule-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const status = document.getElementById("schedule-status");
-    status.textContent = "Saving...";
     const form = event.target;
+    const interval_hours = readDuration(form, "interval");
+    const grace_hours = readDuration(form, "grace");
+    if (interval_hours === null) {
+      status.textContent = `Check-in time needs to be a whole number, from ${D.range("interval")}.`;
+      form.interval_value.focus();
+      return;
+    }
+    if (grace_hours === null) {
+      status.textContent = `Extra time needs to be a whole number, from ${D.range("grace")}.`;
+      form.grace_value.focus();
+      return;
+    }
+    status.textContent = "Saving...";
     try {
       await api("/api/checkin/schedule", {
         method: "PUT",
-        body: JSON.stringify({
-          active: form.active.checked,
-          interval_hours: Number(form.interval_hours.value),
-          grace_hours: Number(form.grace_hours.value),
-        }),
+        body: JSON.stringify({ active: form.active.checked, interval_hours, grace_hours }),
       });
       status.textContent = "Saved.";
       await loadSchedule();

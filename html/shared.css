@@ -1752,6 +1752,53 @@ html.theme-plain .reveal-ready .section-head {
   transform: none;
 }
 
+/* Check-in schedule: a number plus hours/days */
+.duration-field {
+  display: grid;
+  gap: 0.42rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.duration-field legend {
+  margin-bottom: 0.42rem;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.duration-inputs {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.duration-inputs input {
+  width: 7rem;
+}
+
+.duration-inputs select {
+  width: auto;
+  min-width: 7.5rem;
+}
+
+.duration-field .hint {
+  margin: 0;
+}
+
+.schedule-summary {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--primary);
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.schedule-summary:empty {
+  display: none;
+}
+
 /* People in "About the person hurting you", and who was involved in an entry */
 .people-list {
   display: grid;
