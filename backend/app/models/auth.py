@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, Integer, String, Text, func
+from sqlalchemy import ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -12,7 +12,9 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    username: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    # Stored as typed, for display; unique and looked up by lower(username)
+    # (migration 0013), so "Alice" and "alice" are the same account.
+    username: Mapped[str] = mapped_column(String(32), nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     evidence_salt: Mapped[str | None] = mapped_column(Text, nullable=True)
     # A constant encrypted under the Notes PIN; lets the browser reject a wrong
@@ -30,6 +32,9 @@ class User(Base):
     sessions: Mapped[list["Session"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+
+
+Index("uq_users_username_lower", func.lower(User.username), unique=True)
 
 
 class RecoveryCode(Base):

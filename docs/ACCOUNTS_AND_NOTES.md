@@ -63,7 +63,7 @@ The Notes PIN is deliberately **separate from the login password and has no reco
 Five new tables, added via Alembic migration `backend/migrations/versions/0001_initial.py`:
 
 ```
-users            id, username (unique), password_hash, evidence_salt,
+users            id, username (unique ignoring case; stored as typed), password_hash, evidence_salt,
                  failed_login_count, locked_until, created_at, last_login_at
 
 recovery_codes   id, user_id (fk), code_hash (legacy Argon2, nullable),

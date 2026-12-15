@@ -5,6 +5,8 @@ import secrets
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, Response, status
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
@@ -32,6 +34,11 @@ logger = logging.getLogger("solusvires.auth")
 # as a wrong password; otherwise response time reveals which usernames exist
 # (review M2). The password itself is random and never used again.
 _DUMMY_PASSWORD_HASH = hash_secret(secrets.token_urlsafe(16))
+
+
+def find_user_by_username(db: Session, username: str) -> User | None:
+    """Usernames match regardless of case; the stored capitalisation is only for display."""
+    return db.query(User).filter(func.lower(User.username) == username.lower()).first()
 
 
 def _digest(value: str) -> bytes:
@@ -62,13 +69,19 @@ class AuthService:
 
     def register(self, db: Session, payload: RegisterRequest) -> tuple[User, list[str]]:
         check_signup_allowed(payload.invite_code)
-        existing = db.query(User).filter(User.username == payload.username).first()
-        if existing is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username is taken.")
+        taken = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username is taken.")
+        if find_user_by_username(db, payload.username) is not None:
+            raise taken
 
         user = User(username=payload.username, password_hash=hash_secret(payload.password))
         db.add(user)
-        db.flush()
+        try:
+            db.flush()
+        except IntegrityError:
+            # Two sign-ups for the same name (in any case) raced past the check
+            # above; the unique index on lower(username) let only one through.
+            db.rollback()
+            raise taken from None
 
         codes = generate_recovery_codes()
         for code in codes:
@@ -83,7 +96,7 @@ class AuthService:
     ) -> User:
         login_throttle.check(client_ip, payload.username)
 
-        user = db.query(User).filter(User.username == payload.username).first()
+        user = find_user_by_username(db, payload.username)
         if user is None:
             verify_secret(_DUMMY_PASSWORD_HASH, payload.password)
             login_throttle.record_failure(client_ip, payload.username)
@@ -118,7 +131,7 @@ class AuthService:
         return list_sessions(db, user.id, raw_token)
 
     def recover(self, db: Session, response: Response, payload: RecoverRequest) -> None:
-        user = db.query(User).filter(User.username == payload.username).first()
+        user = find_user_by_username(db, payload.username)
         if user is None:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid recovery code.")
 
