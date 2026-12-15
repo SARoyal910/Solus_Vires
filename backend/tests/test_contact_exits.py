@@ -159,8 +159,10 @@ def test_one_click_unsubscribe_stops_alerts_and_removes_devices(monkeypatch):
 def test_unsubscribe_needs_a_post_and_a_real_token():
     s = register_and_login("exits_4")
     _, token = _contact(s, "a@example.com")
-    # A link scanner following the URL must not unsubscribe anyone.
-    assert make_client().get(f"/api/checkin/invite/{token}/unsubscribe").status_code == 405
+    # A link scanner following the URL must not unsubscribe anyone. The code
+    # is 405 from the API alone, or 404 where the app also serves the pages
+    # (preview, CI) and the page route answers GETs; either way it's refused.
+    assert make_client().get(f"/api/checkin/invite/{token}/unsubscribe").status_code in (404, 405)
     assert s.get("/api/checkin/contacts").json()[0]["status"] == "accepted"
     assert make_client().post(f"/api/checkin/invite/{token[:-1]}0/unsubscribe").status_code == 404
 
