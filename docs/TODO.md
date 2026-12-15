@@ -11,22 +11,29 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [ ] Create the UptimeRobot and Healthchecks.io checks, set `HEALTHCHECK_PING_URL`, and run the forced test (P2-F2)
 
 **Next deploy** (`investor-ready` branch, once CI is green and it is merged to `main`)
-- [ ] `scripts/deploy.sh` as usual: migration 0008, new `alert-worker` container; confirm `docker compose ps` shows it healthy and the api log says `checkin_alert_loop_disabled` (`docs/RUNBOOK.md` "Next deploy: alert worker...")
+- [x] `scripts/deploy.sh` as usual: migration 0008, new `alert-worker` container, healthy (the droplet was at `0eb4f11` before 2026-12-14, and that deploy recorded api and alert-worker coming up healthy; `docs/RUNBOOK.md`)
+- [ ] Confirm the api log says `checkin_alert_loop_disabled` (not recorded yet)
 - [ ] Create a Postmark account, verify the sender, put `POSTMARK_SERVER_TOKEN` in `.env`, and run the one-off failover test in the runbook
 - [ ] Re-run `scripts/loadtest.sh` on a droplet-sized VM (or the staging box) so `docs/SCALE.md` §2.2 has production-shaped numbers
 - [ ] Fill the `[ ]` blanks in `docs/INVESTOR_PACK.md` from UptimeRobot, Healthchecks, the restore table and the canary log; it needs about four green canary weeks first
 
 **Phase 3 Sprints 1–3 (built 2026-10-07 on the Mac, not yet deployed; `docs/PHASE3_PLAN.md`)**
-- [ ] Deploy: migrations 0009–0012. Then generate and add to `.env` (same one-liner for each, in `.env.example`): `CONTACT_NOTE_KEY` (message to contacts), `ATTESTATION_PRIVATE_KEY` (signed exports). Both features are off until set. Keep a record of the attestation public key per year.
+- [x] Deploy: migrations 0009–0012 (Phase 3 code was live before 2026-12-14: the droplet ran `0eb4f11`, which includes it, and the live notes page shows Change PIN)
+- [ ] Generate and add to `.env` (same one-liner for each, in `.env.example`): `CONTACT_NOTE_KEY` (message to contacts), `ATTESTATION_PRIVATE_KEY` (signed exports). Both features are off until set. Keep a record of the attestation public key per year. (Not confirmed either way.)
 - [ ] Send `watched-phone.html`, the alert landing block on `checkin-invite.html`, the contact-note card and `help-someone.html` to the advocacy reviewer with the packet; `for-advocates.html`, `verify.html` and the export's "How to verify" wording to counsel.
 - [ ] Decide `INACTIVE_ACCOUNT_RETENTION_DAYS` with counsel; until then leave it 0 and the privacy page as is.
 - [ ] P3-J6 (Argon2id in the browser) is deferred on purpose; see its row in the plan.
 
-**Children's Resource Center (built 2026-10-19 on `children-center`, not deployed; `docs/CHILDREN_CENTER.md`)**
-- [ ] Review the five pages and the activities yourself, then merge to `main` and deploy (static files only; `SKIP_BACKUP=1 scripts/deploy.sh https://solusvires.com` is enough)
+**Children's Resource Center (built 2026-10-19, deployed 2026-12-14 at `552bef5`; `docs/CHILDREN_CENTER.md`)**
+- [x] Review the five pages and the activities yourself, then merge to `main` and deploy (merged via PR #18, deployed 2026-12-14, `SMOKE OK`; `docs/RUNBOOK.md`)
 - [ ] Add the children's pages to the advocacy and legal review packets, and find a child-trauma clinician to read `caregivers.html` and the kids scenarios
 - [ ] A screen-reader pass (VoiceOver) over `/children/tools.html`, and a run of axe or Lighthouse; the automated checks are structural only
 - [ ] Decide whether the children's section needs a Spanish version before launch
+
+**Notes journal and PIN-change guard (built 2026-12-15, on `main`, not deployed)**
+- [ ] Deploy with `scripts/deploy.sh` (api and static; no migration, no new env var). Pages and api must go out together: a tab left open from before the deploy gets "Unable to add this entry" on its next save until it is reloaded
+- [ ] Find out why one account's entries showed as an empty list on 2026-12-15. Signed in on `/log.html`, in the browser console: `fetch("/api/evidence/entries",{credentials:"include"}).then(async r=>{const t=await r.text();let n;try{n=JSON.parse(t).length}catch{n="not JSON"}console.log(r.status,n)})`. 200 and a count above 0 means the new error/retry state covers it; 5xx or "not JSON" means a server problem to look into
+- [ ] On a real phone after the deploy: photos picked in several goes stay in the tray, entries open and close, and a PIN changed on another device locks the phone and brings the draft back
 
 **Decisions**
 - [ ] Pick a public contact address and a reply window, then set `CONTACT_INBOX_EMAIL` (the form is built and stays off until then; the default wording says 7 days) (P2-C5)

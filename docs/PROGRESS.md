@@ -73,7 +73,7 @@ Merged and tested 2026-10-02, deployed by the owner 2026-10-04 following `docs/R
 - Operator email on repeated rate-limit hits; optional heartbeat ping after each alert pass
 - Review request packets drafted for legal counsel and an advocacy organization (not sent)
 
-**Children's Resource Center (built 2026-10-19 on the `children-center` branch, not yet deployed)**
+**Children's Resource Center (built 2026-10-19, deployed 2026-12-14 at `552bef5`)**
 - `/children/`: a hub, a kids page (6 to 9), a teens page (10 to 17), a caregivers' guide, and four tap-only activities (Feelings Explorer, Calm Corner, Trusted grown-ups, Safe Choices with kids and teens scenario sets)
 - Collects nothing from a child: no account, no name, no text input, no storage, no network, no chat; Quick Exit and plain view on every page; a "Children" link in the primary nav of every English page
 - Every hotline and organization checked against its own site on 2026-10-19; privacy page updated the same day
