@@ -40,8 +40,8 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [x] Deploy with `scripts/deploy.sh`: `SMOKE OK`, `alembic current` = `0014 (head)`
 - [ ] After the deploy: on Check-ins, your contact cards are visible again (they were hidden by the scroll fade-in), set "Their emails call you" on your own contact, press Resend invite, and check that the email says that name and that the To line shows only the address
 
-**Contact exits: Unsubscribe, lost link, stop confirmation, text emails (built 2026-12-15, on `main`, not deployed)**
-- [ ] Deploy with `scripts/deploy.sh` (no migration, no new env var)
+**Contact exits: Unsubscribe, lost link, stop confirmation, text emails (deployed 2026-12-15, `7b1b513`)**
+- [x] Deploy with `scripts/deploy.sh`: live page shows "Get your check-in link again", the unsubscribe URL refuses a GET (405) and `/api/checkin/contact-links` validates (422), checked from outside. The `SMOKE OK` line wasn't pasted back
 - [x] In Brevo, Transactional > Settings > Tracking: "Anonymous email tracking" set to Yes (owner, 2026-12-15); the privacy page's Brevo card now says so
 - [ ] After the deploy, resend your own invite: Gmail shows "Unsubscribe" next to the sender (it can take a few sends from a new domain before Gmail shows it), "Show original" has a text/plain part, and `/checkin-invite.html` with no link shows "Get your check-in link again"
 
