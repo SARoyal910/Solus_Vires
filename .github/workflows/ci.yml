@@ -5,6 +5,13 @@ on:
     branches: [main, dev, phase2]
   pull_request:
 
+# A newer push to the same branch (or PR) cancels the run it supersedes: the
+# newer commit contains the older one's changes and gets a full run of its
+# own. Safe here because deploys always take the latest `main`.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     runs-on: ubuntu-latest
