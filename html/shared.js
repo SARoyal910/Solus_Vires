@@ -228,6 +228,7 @@ if ("IntersectionObserver" in window && !reduceMotion && !rootEl.classList.conta
   );
 
   revealTargets.forEach((el, index) => {
+    el.classList.add("reveal"); // only watched elements are hidden (shared.css)
     el.style.transitionDelay = `${Math.min(index % 6, 5) * 60}ms`;
     observer.observe(el);
   });

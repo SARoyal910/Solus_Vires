@@ -108,17 +108,18 @@ a {
 }
 
 /* ---------- Scroll reveal (progressive enhancement - see shared.js) ---------- */
-/* .reveal-ready is added by JS only, so content stays fully visible with no JS */
+/* .reveal-ready is added by JS only, so content stays fully visible with no JS.
+   Only elements shared.js marked .reveal (the ones it is watching) start hidden:
+   a card a page builds later (check-in contacts, verify results) is never
+   watched, so hiding it would leave it invisible for good. */
 
-.reveal-ready .card,
-.reveal-ready .section-head {
+.reveal-ready .reveal {
   opacity: 0;
   transform: translateY(22px);
   transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
 }
 
-.reveal-ready .card.in-view,
-.reveal-ready .section-head.in-view {
+.reveal-ready .reveal.in-view {
   opacity: 1;
   transform: translateY(0);
 }
@@ -1402,8 +1403,7 @@ html.theme-plain .breath-circle {
   background: var(--primary);
 }
 
-html.theme-plain .reveal-ready .card,
-html.theme-plain .reveal-ready .section-head {
+html.theme-plain .reveal-ready .reveal {
   opacity: 1;
   transform: none;
 }
@@ -1960,8 +1960,7 @@ html.theme-plain .reveal-ready .section-head {
     padding: 0;
   }
 
-  .reveal-ready .card,
-  .reveal-ready .section-head {
+  .reveal-ready .reveal {
     opacity: 1 !important;
     transform: none !important;
   }
