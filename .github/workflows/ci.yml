@@ -131,5 +131,19 @@ jobs:
       - run: node tests/browser/children.mjs
         env:
           CHROME: /usr/bin/google-chrome
+      # notes_pin (4 accounts) and notes_vault (1) use up the preview's 5
+      # sign-ups per hour per IP. Restarting the api resets that in-memory
+      # limit; the database is kept.
+      - name: Reset the sign-up limit for the next notes suites
+        run: |
+          docker compose -p solusvires-preview -f docker-compose.test.yml restart preview
+          for _ in $(seq 1 90); do curl -fs http://127.0.0.1:8099/api/health >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - run: node tests/browser/notes_journal.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
+      - run: node tests/browser/notes_pin_change.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
       - if: failure()
         run: docker compose -p solusvires-preview -f docker-compose.test.yml logs preview
