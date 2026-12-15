@@ -90,6 +90,7 @@
             <li>Your schedule and when you last checked in</li>
             <li>If you write one, your message to your contacts. This one is different from your notes: we keep it scrambled in the database, but the server can unscramble it, because it has to put it in an alert email. Treat it as something we could read.</li>
             <li>While alerts are going out, how many contacts have pressed "I've got this" (a count, not who)</li>
+            <li>Nothing from the "Lost your link?" form. A contact who asks for their check-in link again types an email address; it's used once to look up their links and isn't stored. So the form can't be used to flood someone's inbox, the server remembers a scrambled fingerprint of that address for an hour, in memory only, and then forgets it</li>
             <li>For contacts who turn on notifications, a technical address for their device (no name or location), when it last accepted an alert, and when it stopped working</li>
             <li>A history of alerts sent for you: when, which kind (an alert or an "all clear"), and how many contacts, emails, and notifications. Counts only, not who or what was said. It's kept for 90 days, you can clear it at any time, and it's deleted with your account</li>
           </ul>
@@ -145,7 +146,7 @@
         </article>
         <article class="card">
           <h2>Brevo</h2>
-          <p>Sends check-in invitations, alerts, and "all clear" messages by email. It receives the contact's email address and the name the message uses for you: your username, or the name you gave that contact. It also carries contact-form messages to our inbox, including whatever you write in them.</p>
+          <p>Sends check-in invitations, alerts, and "all clear" messages by email. It receives the contact's email address and the name the message uses for you: your username, or the name you gave that contact. Brevo counts when its emails are opened and their links clicked, and on our plan we can't switch that off, so links in our emails may pass through Brevo on the way to this site. We don't use those counts. Every check-in email has an Unsubscribe link that stops the alerts. It also carries contact-form messages to our inbox, including whatever you write in them.</p>
         </article>
         <article class="card">
           <h2>Browser push services</h2>

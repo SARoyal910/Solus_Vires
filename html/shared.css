@@ -2026,3 +2026,17 @@ html.theme-plain .reveal-ready .reveal {
   gap: 0.5rem;
   width: 100%;
 }
+
+/* Check-in contact page: confirm before stopping alerts (checkin-invite.js). */
+.stop-confirm {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.stop-confirm p {
+  margin: 0;
+}

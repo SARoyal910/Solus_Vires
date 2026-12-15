@@ -50,6 +50,9 @@
 
   async function loadInvite() {
     if (!token) {
+      // No link at all: this is the "get your link again" page.
+      document.getElementById("invalid-head").hidden = true;
+      document.getElementById("no-link-head").hidden = false;
       showState("invalid");
       return;
     }
@@ -67,6 +70,7 @@
       showState("invite");
     } else if (info.status === "accepted") {
       document.getElementById("username-accepted").textContent = info.survivor_name;
+      document.getElementById("username-stop").textContent = info.survivor_name;
       document.getElementById("already-subscribed-note").hidden = info.subscribed_devices === 0;
       document.getElementById("ios-note").hidden = !(isIOS() && !isStandalone());
       renderAlert(info);
@@ -154,12 +158,68 @@
     }
   });
 
-  document.getElementById("stop-btn")?.addEventListener("click", async () => {
+  // Stopping asks once more first: one stray tap shouldn't remove a contact.
+  const stopBtn = document.getElementById("stop-btn");
+  const stopConfirm = document.getElementById("stop-confirm");
+  const stopStatus = document.getElementById("stop-status");
+  function setStopConfirm(open) {
+    stopConfirm.hidden = !open;
+    stopBtn.hidden = open;
+    stopBtn.setAttribute("aria-expanded", String(open));
+    (open ? document.getElementById("stop-no-btn") : stopBtn).focus();
+  }
+  stopBtn?.addEventListener("click", () => {
+    stopStatus.textContent = "";
+    setStopConfirm(true);
+  });
+  document.getElementById("stop-no-btn")?.addEventListener("click", () => setStopConfirm(false));
+  document.getElementById("stop-yes-btn")?.addEventListener("click", async () => {
+    const yes = document.getElementById("stop-yes-btn");
+    yes.disabled = true;
+    stopStatus.textContent = "Stopping…";
     try {
       await api(`/api/checkin/invite/${encodeURIComponent(token)}/stop`, { method: "POST" });
       await loadInvite();
     } catch (e) {
-      // stay on current view
+      yes.disabled = false;
+      stopStatus.textContent = "That didn't go through, so you're still a contact. Check your connection and try again.";
+    }
+  });
+
+  document.getElementById("lost-link-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const status = document.getElementById("lost-link-status");
+    const button = form.querySelector("button[type=submit]");
+    const email = form.email.value.trim();
+    if (!email || !form.email.checkValidity()) {
+      status.textContent = "That doesn't look like an email address. Check it and try again.";
+      form.email.focus();
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Sending…";
+    try {
+      const res = await fetch("/api/checkin/contact-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (res.status === 429) {
+        status.textContent = "That's been asked a few times from here. Please try again in an hour.";
+      } else if (res.status === 422) {
+        status.textContent = "That doesn't look like an email address. Check it and try again.";
+      } else if (!res.ok) {
+        status.textContent = "Something went wrong on our side. Please try again in a few minutes.";
+      } else {
+        // The same reply either way, so this can't be used to check who is a contact.
+        status.textContent = "If that address is a check-in contact, its links are on the way. It can take a few minutes, so check spam too. You can ask again in an hour.";
+        form.reset();
+      }
+    } catch (e) {
+      status.textContent = "We couldn't reach the site. Check your connection and try again.";
+    } finally {
+      button.disabled = false;
     }
   });
 

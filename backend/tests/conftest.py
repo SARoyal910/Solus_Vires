@@ -40,6 +40,7 @@ from app.core.db import Base, engine  # noqa: E402
 from app.core.login_throttle import login_throttle  # noqa: E402
 from app.core.rate_limit import RateLimiter  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.checkin import LOST_LINK_COOLDOWN  # noqa: E402
 
 PASSWORD = "correct horse battery"
 
@@ -70,6 +71,7 @@ def clean_state() -> Iterator[None]:
         limiter.reset()
     login_throttle.reset()
     abuse_monitor.reset()
+    LOST_LINK_COOLDOWN.reset()
 
 
 @pytest.fixture

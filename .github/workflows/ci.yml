@@ -144,6 +144,9 @@ jobs:
       - run: node tests/browser/checkin_known_as.mjs
         env:
           CHROME: /usr/bin/google-chrome
+      - run: node tests/browser/checkin_contact_page.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
       # notes_pin (4 accounts) and notes_vault (1) use up the preview's 5
       # sign-ups per hour per IP. Restarting the api resets that in-memory
       # limit; the database is kept.

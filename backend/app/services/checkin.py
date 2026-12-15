@@ -1,6 +1,7 @@
 import asyncio
 import hmac
 import logging
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -57,6 +58,30 @@ def _parse_contact_token(token: str) -> uuid.UUID:
     return contact_id
 
 
+def contact_page_url(contact_id: uuid.UUID) -> str:
+    """The contact's own page: accept, decline, alerts, push, and stop."""
+    return f"{get_settings().public_base_url}/checkin-invite.html?token={make_contact_token(contact_id)}"
+
+
+def lost_link_url() -> str:
+    return f"{get_settings().public_base_url}/checkin-invite.html"
+
+
+def _contact_email_headers(contact_id: uuid.UUID) -> dict[str, str]:
+    """One-click unsubscribe (RFC 8058): Gmail and Apple Mail show "Unsubscribe"
+    at the top of the email, and it stops this contact's alerts. Mail programs
+    must POST to it, so a link scanner that only follows links can't trigger it."""
+    url = f"{get_settings().public_base_url}/api/checkin/invite/{make_contact_token(contact_id)}/unsubscribe"
+    return {"List-Unsubscribe": f"<{url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
+
+
+def _keep_this_email_html(base_url: str) -> str:
+    sender = html_escape(get_settings().brevo_sender_email)
+    return f"""<p>So an alert never ends up in spam, add {sender} to your contacts. Keep this email:
+    its link is your own way back to these alerts, including to stop them. If you lose it, you can
+    get the link again at <a href="{base_url}/checkin-invite.html">{base_url}/checkin-invite.html</a>.</p>"""
+
+
 def _invite_email_html(name: str, accept_url: str, base_url: str) -> str:
     # `name` may be text the survivor typed (known_as), so it is escaped here.
     username = html_escape(name)
@@ -67,6 +92,7 @@ def _invite_email_html(name: str, accept_url: str, base_url: str) -> str:
     so you can check on them. You'll only receive anything if that happens.</p>
     <p><a href="{accept_url}">View this invite and choose whether to accept</a></p>
     <p>If you don't know why you're receiving this, you can safely ignore it or decline on that page.</p>
+    {_keep_this_email_html(base_url)}
     <p>Not sure this email is real? You can see who runs the site at
     <a href="{base_url}/about.html">{base_url}/about.html</a>. We will never ask for a password.</p>
     <p>Want to know how to support someone?
@@ -104,7 +130,8 @@ def _alert_email_html(
     be afraid of. If you believe they are in danger right now, call 911.</p>
     <p><a href="{base_url}/if-you-get-an-alert.html">What to do when you get this alert</a></p>
     <p>You'll get this alert again {_repeat_phrase(repeat_hours)} until {username} checks in.</p>
-    <p><a href="{manage_url}">What to do now, and how to tell other contacts you're on it</a></p>
+    <p><a href="{manage_url}">What to do now, how to tell other contacts you're on it, or how to stop these
+    alerts</a></p>
     """.strip()
 
 
@@ -123,6 +150,56 @@ def _stand_down_email_html(name: str, manage_url: str, base_url: str, reason: st
     <p><a href="{manage_url}">Manage or stop these alerts</a></p>
     """.strip()
 
+
+def _contact_links_email_html(links: list[tuple[str, str]], base_url: str) -> str:
+    items = "".join(
+        f'<li>Check-ins for {html_escape(name)}: <a href="{url}">open your check-in page</a></li>'
+        for name, url in links
+    )
+    return f"""
+    <p>Someone asked for the check-in links for this email address, so here they are.</p>
+    <ul>{items}</ul>
+    <p>Each link is personal: anyone who has it can manage these alerts, so please don't forward this
+    email. On that page you can see any alert that's going out, turn on notifications, or stop being a
+    check-in contact.</p>
+    <p>If you didn't ask for this, you can ignore it. Nothing has changed.</p>
+    <p>Not sure this email is real? You can see who runs the site at
+    <a href="{base_url}/about.html">{base_url}/about.html</a>. We will never ask for a password.</p>
+    """.strip()
+
+
+class AddressCooldown:
+    """At most one lost-link email per address per window, in memory.
+
+    Keyed by an HMAC of the address, so the process never holds the address
+    itself, and forgotten on restart (nothing is stored). Single process, like
+    RateLimiter. Stops the form from being used to fill someone's inbox.
+    """
+
+    def __init__(self, window_seconds: float) -> None:
+        self.window_seconds = window_seconds
+        self._last: dict[str, float] = {}
+
+    def reset(self) -> None:
+        self._last.clear()
+
+    def _key(self, email: str) -> str:
+        secret = get_settings().checkin_token_secret.encode("utf-8")
+        return hmac.new(secret, b"lost-link:" + email.lower().encode("utf-8"), sha256).hexdigest()
+
+    def allow(self, email: str) -> bool:
+        now = time.monotonic()
+        if len(self._last) > 10_000:
+            self._last = {k: t for k, t in self._last.items() if now - t < self.window_seconds}
+        key = self._key(email)
+        last = self._last.get(key)
+        if last is not None and now - last < self.window_seconds:
+            return False
+        self._last[key] = now
+        return True
+
+
+LOST_LINK_COOLDOWN = AddressCooldown(window_seconds=3600)
 
 # Alert history older than this is deleted by the maintenance sweep.
 ALERT_LOG_RETENTION = timedelta(days=90)
@@ -162,9 +239,10 @@ class CheckinService:
         settings = get_settings()
         db.add(InviteEmail(user_id=user.id))
         db.commit()
-        accept_url = f"{settings.public_base_url}/checkin-invite.html?token={make_contact_token(contact.id)}"
+        accept_url = contact_page_url(contact.id)
         name = self.shown_name(contact, user)
         send_email(
+            headers=_contact_email_headers(contact.id),
             to_email=contact.contact_email,
             # Never the nickname: the page promises only the survivor sees it.
             to_name="",
@@ -267,6 +345,48 @@ class CheckinService:
         self._send_invite_email(db, user, contact)
         logger.info("trusted_contact_invite_resent")
         return contact
+
+    # ---------- Lost link (public, no account) ----------
+
+    def send_contact_links(self, email: str) -> None:
+        """Emails a contact their own check-in links, if the address has any.
+
+        Runs after the response (a background task), so the reply and its
+        timing are the same whether or not the address is a contact. Only
+        ever writes to the address asked about, which already received these
+        links in the invite. Never raises.
+        """
+        try:
+            if not LOST_LINK_COOLDOWN.allow(email):
+                logger.info("contact_links_cooldown")
+                return
+            settings = get_settings()
+            with SessionLocal() as db:
+                rows = (
+                    db.query(TrustedContact, User)
+                    .join(User, User.id == TrustedContact.user_id)
+                    .filter(
+                        func.lower(TrustedContact.contact_email) == email.lower(),
+                        # A contact who stopped comes back only through a new invite.
+                        TrustedContact.status.in_(("pending", "accepted", "declined")),
+                    )
+                    .order_by(TrustedContact.created_at.asc())
+                    .all()
+                )
+                if not rows:
+                    logger.info("contact_links_none")
+                    return
+                links = [(self.shown_name(contact, user), contact_page_url(contact.id)) for contact, user in rows]
+                to_email = rows[0][0].contact_email
+            send_email(
+                to_email=to_email,
+                to_name="",
+                subject="Your Solus Vires check-in links",
+                html_content=_contact_links_email_html(links, settings.public_base_url),
+            )
+            logger.info("contact_links_sent", extra={"links": len(links)})
+        except Exception:
+            logger.exception("contact_links_failed")
 
     def subscribed_device_count(self, db: Session, contact_id: uuid.UUID) -> int:
         return db.query(PushSubscription).filter(PushSubscription.trusted_contact_id == contact_id).count()
@@ -543,7 +663,6 @@ class CheckinService:
         push_body_for(name), subject_for(name) and html_for(manage_url, name)
         are called per contact, with the name that contact knows the survivor by.
         """
-        settings = get_settings()
         contacts = (
             db.query(TrustedContact)
             .filter(TrustedContact.user_id == user.id, TrustedContact.status == "accepted")
@@ -561,6 +680,7 @@ class CheckinService:
         dead_endpoints: set[str] = set()
         for contact in contacts:
             name = self.shown_name(contact, user)
+            manage_url = contact_page_url(contact.id)
             for sub in list(contact.subscriptions):
                 if sub.endpoint in dead_endpoints:
                     entry.pushes_failed += 1
@@ -570,7 +690,9 @@ class CheckinService:
                         sub,
                         title=push_title,
                         body=push_body_for(name),
-                        url=f"{settings.public_base_url}/if-you-get-an-alert.html",
+                        # Their own page: the alert, "I've got this", and stop.
+                        # Web Push payloads are encrypted to the device.
+                        url=manage_url,
                     )
                 except PushSubscriptionExpired:
                     # The device is gone for every contact it served, not just
@@ -593,8 +715,8 @@ class CheckinService:
                 else:
                     entry.pushes_failed += 1
 
-            manage_url = f"{settings.public_base_url}/checkin-invite.html?token={make_contact_token(contact.id)}"
             carried_by = send_email(
+                headers=_contact_email_headers(contact.id),
                 to_email=contact.contact_email,
                 to_name="",
                 subject=subject_for(name),

@@ -12,6 +12,7 @@ from ..models.auth import User
 from ..schemas.checkin import (
     AlertContext,
     AlertLogEntryResponse,
+    ContactLinksRequest,
     ContactNoteRequest,
     InviteInfoResponse,
     KnownAsRequest,
@@ -30,6 +31,10 @@ service = CheckinService()
 # routes are unauthenticated by design - this is defense-in-depth against
 # scripted probing, not the primary protection.
 invite_limiter = RateLimiter(max_requests=30, window_seconds=300)
+
+# "Lost your link?": public and sends email, so tighter. Each address is also
+# limited to one email an hour (services.checkin.LOST_LINK_COOLDOWN).
+contact_links_limiter = RateLimiter(max_requests=5, window_seconds=3600)
 
 
 def _contact_response(db: Session, contact) -> TrustedContactResponse:
@@ -221,6 +226,29 @@ async def decline_invite(token: str, db: Session = Depends(get_db)) -> dict[str,
 async def stop_invite(token: str, db: Session = Depends(get_db)) -> dict[str, str]:
     contact = service.stop_invite(db, token)
     return {"status": contact.status}
+
+
+@router.post("/invite/{token}/unsubscribe", dependencies=[Depends(invite_limiter)])
+async def unsubscribe(token: str, db: Session = Depends(get_db)) -> dict[str, str]:
+    """One-click unsubscribe (RFC 8058) from the List-Unsubscribe header.
+
+    Gmail and Apple Mail POST here when someone presses Unsubscribe on a
+    check-in email. Same effect as "Stop being a check-in contact"; the body
+    ("List-Unsubscribe=One-Click") carries nothing more, so it isn't read.
+    """
+    contact = service.stop_invite(db, token)
+    return {"status": contact.status}
+
+
+@router.post("/contact-links", dependencies=[Depends(contact_links_limiter)])
+async def contact_links(payload: ContactLinksRequest, background_tasks: BackgroundTasks) -> dict[str, bool]:
+    """A contact who lost their invite asks for their links again.
+
+    Always the same answer, sent before any lookup, so it can't be used to
+    find out whether an address is someone's check-in contact.
+    """
+    background_tasks.add_task(service.send_contact_links, str(payload.email))
+    return {"ok": True}
 
 
 @router.post("/invite/{token}/subscribe", dependencies=[Depends(invite_limiter)])

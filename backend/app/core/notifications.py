@@ -1,5 +1,7 @@
 import json
 import logging
+import re
+from html.parser import HTMLParser
 
 import httpx
 from pywebpush import WebPushException, webpush
@@ -8,6 +10,56 @@ from ..models.checkin import PushSubscription
 from .config import get_settings
 
 logger = logging.getLogger("solusvires.notifications")
+
+
+class _TextVersion(HTMLParser):
+    """Builds the plain-text part of an email from its HTML.
+
+    Mail without a text part scores worse with spam filters, and some people
+    read mail as text. Deriving it means the two versions can't drift apart.
+    Paragraphs and list items become lines, and a link becomes
+    "label: https://..." so the address is still there to open.
+    """
+
+    _BREAKS = {"p", "div", "br", "li", "ul", "ol", "h1", "h2", "h3"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._href: str | None = None
+        self._label: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self._href = dict(attrs).get("href")
+            self._label = []
+        elif tag in self._BREAKS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            label = " ".join("".join(self._label).split())
+            href = self._href or ""
+            if href and href != label:
+                self.parts.append(f"{label}: {href}" if label else href)
+            else:
+                self.parts.append(label)
+            self._href = None
+        elif tag in self._BREAKS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        # Line breaks inside the HTML source are layout, not text.
+        data = " ".join(data.split("\n"))
+        (self._label if self._href is not None else self.parts).append(data)
+
+
+def html_to_text(html_content: str) -> str:
+    parser = _TextVersion()
+    parser.feed(html_content)
+    parser.close()
+    lines = [" ".join(line.split()) for line in "".join(parser.parts).split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() + "\n"
 
 
 def push_configured() -> bool:
@@ -84,22 +136,30 @@ def _post_json(url: str, headers: dict[str, str], body: dict, provider: str) -> 
         raise EmailProviderError(provider, response.status_code, f"HTTP {response.status_code}")
 
 
-def _send_via_brevo(to_email: str, to_name: str, subject: str, html_content: str) -> None:
+def _send_via_brevo(
+    to_email: str, to_name: str, subject: str, html_content: str, text_content: str, extra_headers: dict[str, str]
+) -> None:
     settings = get_settings()
+    body = {
+        "sender": {"email": settings.brevo_sender_email, "name": settings.brevo_sender_name},
+        "to": [{"email": to_email, "name": to_name or to_email}],
+        "subject": subject,
+        "htmlContent": html_content,
+        "textContent": text_content,
+    }
+    if extra_headers:
+        body["headers"] = extra_headers
     _post_json(
         "https://api.brevo.com/v3/smtp/email",
         headers={"api-key": settings.brevo_api_key, "Content-Type": "application/json"},
-        body={
-            "sender": {"email": settings.brevo_sender_email, "name": settings.brevo_sender_name},
-            "to": [{"email": to_email, "name": to_name or to_email}],
-            "subject": subject,
-            "htmlContent": html_content,
-        },
+        body=body,
         provider="brevo",
     )
 
 
-def _send_via_postmark(to_email: str, to_name: str, subject: str, html_content: str) -> None:
+def _send_via_postmark(
+    to_email: str, to_name: str, subject: str, html_content: str, text_content: str, extra_headers: dict[str, str]
+) -> None:
     settings = get_settings()
     sender = settings.postmark_sender_email or settings.brevo_sender_email
     _post_json(
@@ -114,6 +174,11 @@ def _send_via_postmark(to_email: str, to_name: str, subject: str, html_content: 
             "To": f"{to_name} <{to_email}>" if to_name else to_email,
             "Subject": subject,
             "HtmlBody": html_content,
+            "TextBody": text_content,
+            "Headers": [{"Name": k, "Value": v} for k, v in extra_headers.items()],
+            # Postmark lets each message refuse tracking; Brevo doesn't (privacy.html).
+            "TrackOpens": False,
+            "TrackLinks": "None",
             "MessageStream": settings.postmark_message_stream,
         },
         provider="postmark",
@@ -129,8 +194,13 @@ _PROVIDERS = (
 )
 
 
-def send_email(to_email: str, to_name: str, subject: str, html_content: str) -> str:
+def send_email(
+    to_email: str, to_name: str, subject: str, html_content: str, headers: dict[str, str] | None = None
+) -> str:
     """Sends a transactional email, failing over between providers.
+
+    A plain-text part is built from the HTML. `headers` adds mail headers,
+    such as List-Unsubscribe on check-in emails.
 
     Returns the name of the provider that accepted the message ("brevo" or
     "postmark"), or "" when none did; callers treat the string as a boolean.
@@ -145,12 +215,14 @@ def send_email(to_email: str, to_name: str, subject: str, html_content: str) -> 
         logger.info("email_skipped_not_configured", extra={"subject": subject})
         return ""
 
+    text_content = html_to_text(html_content)
+    extra_headers = dict(headers or {})
     failures: list[EmailProviderError] = []
     for name, configured, send in _PROVIDERS:
         if not configured():
             continue
         try:
-            send(to_email, to_name, subject, html_content)
+            send(to_email, to_name, subject, html_content, text_content, extra_headers)
         except EmailProviderError as exc:
             failures.append(exc)
             logger.warning(

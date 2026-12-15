@@ -31,6 +31,10 @@ class TrustedContactCreate(BaseModel):
     _clean = field_validator("known_as")(clean_known_as)
 
 
+class ContactLinksRequest(BaseModel):
+    email: EmailStr
+
+
 class KnownAsRequest(BaseModel):
     # Empty clears it, and emails go back to the username.
     known_as: str = Field(max_length=KNOWN_AS_MAX)

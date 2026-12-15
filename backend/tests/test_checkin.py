@@ -176,7 +176,9 @@ def test_alerts_point_contacts_to_guidance(monkeypatch):
 
     CheckinService().run_due_alerts_once()
 
-    assert pushes[0]["url"].endswith("/if-you-get-an-alert.html")
+    # The notification opens the contact's own page: the alert, the same
+    # "next ten minutes" guidance, "I've got this", and stop.
+    assert pushes[0]["url"].endswith(f"/checkin-invite.html?token={token}")
     alert = emails[-1]["html_content"]
     assert "/if-you-get-an-alert.html" in alert
     assert "every 6 hours" in alert

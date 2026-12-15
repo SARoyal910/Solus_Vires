@@ -29,10 +29,26 @@
     </div>
 
     <div id="invalid-state" hidden>
-      <div class="section-head">
+      <div class="section-head" id="invalid-head">
         <h1>This link isn't valid</h1>
         <p>It may have been mistyped, or the person who sent it removed you as a check-in contact.</p>
       </div>
+      <div class="section-head" id="no-link-head" hidden>
+        <h1>Get your check-in link again</h1>
+        <p>If someone added you as a safety check-in contact, your own link is in the invite email. Lost it? We can send it again.</p>
+      </div>
+      <article class="card">
+        <h2>Lost your link?</h2>
+        <p>Enter the email address the invite went to. If it belongs to a check-in contact, we'll email that address its links. Only that inbox gets them, and we don't keep what you type here.</p>
+        <form id="lost-link-form" novalidate>
+          <label>
+            Your email address
+            <input type="email" name="email" required autocomplete="email" inputmode="email">
+          </label>
+          <button type="submit" class="btn primary">Send my link</button>
+          <p id="lost-link-status" class="status" aria-live="polite"></p>
+        </form>
+      </article>
     </div>
 
     <div id="invite-state" hidden>
@@ -55,6 +71,7 @@
       <div class="section-head">
         <h1>You're signed up for <span id="username-accepted"></span>'s check-ins</h1>
         <p>You'll only hear from this page if they miss a scheduled check-in.</p>
+        <p>So an alert never lands in spam, add the address these emails come from to your contacts, and keep the invite email: its link brings you back here.</p>
       </div>
 
       <!-- Shown only while an alert is going out for this survivor (P3-I1). What a
@@ -108,8 +125,16 @@
 
       <article class="card">
         <h2>Stop receiving alerts</h2>
-        <p>You can opt out at any time. This removes you as a check-in contact entirely.</p>
-        <button type="button" class="btn danger" id="stop-btn">Stop being a check-in contact</button>
+        <p>You can opt out at any time. This removes you as a check-in contact entirely. The Unsubscribe link at the top of our emails does the same.</p>
+        <button type="button" class="btn danger" id="stop-btn" aria-expanded="false" aria-controls="stop-confirm">Stop being a check-in contact</button>
+        <div id="stop-confirm" class="stop-confirm" hidden>
+          <p><strong>Stop alerts for <span id="username-stop"></span>?</strong> They'll see that you stopped, and nothing more will reach you unless they invite you again and you accept.</p>
+          <div class="actions">
+            <button type="button" class="btn danger" id="stop-yes-btn">Yes, stop alerts</button>
+            <button type="button" class="btn" id="stop-no-btn">Keep me as a contact</button>
+          </div>
+        </div>
+        <p id="stop-status" class="status" aria-live="polite"></p>
       </article>
     </div>
 

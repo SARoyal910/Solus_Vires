@@ -40,6 +40,11 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [x] Deploy with `scripts/deploy.sh`: `SMOKE OK`, `alembic current` = `0014 (head)`
 - [ ] After the deploy: on Check-ins, your contact cards are visible again (they were hidden by the scroll fade-in), set "Their emails call you" on your own contact, press Resend invite, and check that the email says that name and that the To line shows only the address
 
+**Contact exits: Unsubscribe, lost link, stop confirmation, text emails (built 2026-12-15, on `main`, not deployed)**
+- [ ] Deploy with `scripts/deploy.sh` (no migration, no new env var)
+- [ ] In Brevo, Transactional > Settings > Tracking: set "Anonymous email tracking" to Yes. Then add to the Brevo card on `html/privacy.html`: "Brevo doesn't tie those counts to the person." (left out until it's true)
+- [ ] After the deploy, resend your own invite: Gmail shows "Unsubscribe" next to the sender (it can take a few sends from a new domain before Gmail shows it), "Show original" has a text/plain part, and `/checkin-invite.html` with no link shows "Get your check-in link again"
+
 **Decisions**
 - [ ] Pick a public contact address and a reply window, then set `CONTACT_INBOX_EMAIL` (the form is built and stays off until then; the default wording says 7 days) (P2-C5)
 - [ ] Pick an address for operator alerts (`OPERATOR_ALERT_EMAIL`) and name a second person for incidents (`docs/INCIDENT_PLAN.md`)
