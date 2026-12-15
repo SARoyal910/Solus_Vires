@@ -34,11 +34,11 @@ const fakeDoc = { createElement: (tag) => new Node(tag) };
 
 const data = {
   exportedAt: new Date("2026-10-02T14:05:00Z"),
-  profile: { name: "J.", relationship: "ex-partner", notes: "" },
+  people: [{ id: "a", name: "J.", relationship: "ex-partner", notes: "" }],
   plan: { fields: { code_word: "blue kettle", people: "Sam 555-0100" }, checklist: { id: true, meds: true, keys: false } },
   entries: [
     { entry_date: "2026-09-20", text: "Second thing.\nOn two lines.", created_at: "2026-09-21T09:00:00+00:00", photos: [{ name: "screenshot.png", taken: "2026-09-20T22:01:00", created_at: "2026-09-21T09:01:00+00:00", width: 1170, height: 2532, size: 812345, url: "blob:http://x/1" }] },
-    { entry_date: "2026-09-01", text: "First thing.", created_at: "2026-09-02T08:00:00+00:00", photos: [] },
+    { entry_date: "2026-09-01", text: "First thing.", created_at: "2026-09-02T08:00:00+00:00", involved: ["J."], photos: [] },
     { unreadable: true },
   ],
 };
@@ -79,7 +79,7 @@ test("export includes the profile, the filled-in safety plan, and photo details"
 });
 
 test("an empty plan or profile is left out rather than printed blank", () => {
-  const text = X.toText(X.buildModel({ ...data, profile: { name: "", relationship: "", notes: "" }, plan: { fields: { other: "  " }, checklist: {} } }));
+  const text = X.toText(X.buildModel({ ...data, people: [{ id: "a", name: "", relationship: " ", notes: "" }], plan: { fields: { other: "  " }, checklist: {} } }));
   assert.doesNotMatch(text, /PERSON CAUSING HARM/);
   assert.doesNotMatch(text, /SAFETY PLAN/);
 });
@@ -108,4 +108,38 @@ test("a title and an approximate date are carried into both copies; notes withou
   X.renderInto(box, model, fakeDoc);
   assert.match(box.textContent, /Around December 14, 2026: Monday evening/);
   assert.match(box.textContent, /2026-12-14 \(approximate\)/);
+});
+
+test("one person: a single section with no per-person heading", () => {
+  const text = X.toText(X.buildModel(data));
+  assert.match(text, /^THE PERSON CAUSING HARM$/m);
+  assert.doesNotMatch(text, /Person 1/);
+});
+
+test("several people: plural heading, numbered from the whole list, blanks left out", () => {
+  const people = [
+    { id: "a", name: "Sam", relationship: "father", notes: "" },
+    { id: "b", name: "", relationship: "", notes: "" },
+    { id: "c", name: "", relationship: "brother", notes: "works nights" },
+  ];
+  const model = X.buildModel({ ...data, people });
+  const text = X.toText(model);
+  assert.match(text, /^THE PEOPLE CAUSING HARM$/m);
+  assert.match(text, /^Person 1: Sam$/m);
+  assert.match(text, /^Person 3$/m);
+  assert.match(text, /^  Relationship to me: brother$/m);
+  assert.doesNotMatch(text, /Person 2/);
+  const box = new Node("div");
+  X.renderInto(box, model, fakeDoc);
+  assert.match(box.textContent, /The people causing harm/);
+  assert.match(box.textContent, /Person 1: Sam/);
+});
+
+test("an entry says who was involved, in the text and the printed copy", () => {
+  const model = X.buildModel(data);
+  assert.match(X.toText(model), /1\. September 1, 2026[^]*Who was involved: J\./);
+  assert.doesNotMatch(X.toText(model), /2\. September 20, 2026[^]*Who was involved/);
+  const box = new Node("div");
+  X.renderInto(box, model, fakeDoc);
+  assert.match(box.textContent, /Who was involved: J\./);
 });

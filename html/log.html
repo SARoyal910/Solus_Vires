@@ -123,7 +123,13 @@
             </fieldset>
 
             <fieldset class="composer-step">
-              <legend><span class="step-num" aria-hidden="true">3</span> Photos or screenshots <span class="optional">(optional)</span></legend>
+              <legend><span class="step-num" aria-hidden="true">3</span> Who was involved <span class="optional">(optional)</span></legend>
+              <div id="composer-people" class="people-picker"></div>
+              <p id="composer-people-hint" class="hint">To mark who was involved, add them under <a href="#people-title">About the person hurting you</a> at the bottom of this page first.</p>
+            </fieldset>
+
+            <fieldset class="composer-step">
+              <legend><span class="step-num" aria-hidden="true">4</span> Photos or screenshots <span class="optional">(optional)</span></legend>
               <p class="hint">Add as many as you need, one at a time or several at once. Before a photo is encrypted, this page redraws it to remove hidden details such as the location it was taken. Anything visible in the picture stays. Up to 5 MB each after cleaning.</p>
               <div class="tray-actions">
                 <label class="btn small file-pick">
@@ -177,25 +183,34 @@
         <section class="more-tools" aria-labelledby="more-tools-title">
           <h2 id="more-tools-title">More private tools</h2>
           <div class="grid more-tools-grid">
-            <article class="card">
-              <h3>About the person hurting you</h3>
-              <p>Optional. Keep their details in one place, in case you talk with an advocate or fill in a protective order form. Encrypted like your notes, never shown to anyone else, and included when you print or save a copy.</p>
+            <article class="card" id="people-card">
+              <h3 id="people-title">About the person hurting you</h3>
+              <p>Optional. Keep their details in one place, in case you talk with an advocate or fill in a protective order form. If more than one person is involved, add each one; your entries can then say who was involved. Encrypted like your notes, never shown to anyone else, and included when you print or save a copy.</p>
               <form id="profile-form">
-                <label>
-                  Their name, and any other names they use
-                  <input type="text" name="name" autocomplete="off">
-                </label>
-                <label>
-                  How they're related to you (for example: partner, ex, parent)
-                  <input type="text" name="relationship" autocomplete="off">
-                </label>
-                <label>
-                  Other details, such as where they work or what car they drive
-                  <textarea name="notes" rows="4" autocomplete="off"></textarea>
-                </label>
+                <div id="people-list" class="people-list"></div>
+                <button type="button" class="btn small" id="add-person-btn">Add another person</button>
+                <p id="people-limit" class="hint" hidden></p>
                 <button type="submit" class="btn primary">Save details</button>
                 <p id="profile-status" class="status" aria-live="polite"></p>
               </form>
+              <template id="person-template">
+                <fieldset class="person-fieldset">
+                  <legend class="person-legend"></legend>
+                  <label>
+                    Their name, and any other names they use
+                    <input type="text" name="name" maxlength="200" autocomplete="off">
+                  </label>
+                  <label>
+                    How they're related to you (for example: partner, ex, parent)
+                    <input type="text" name="relationship" maxlength="200" autocomplete="off">
+                  </label>
+                  <label>
+                    Other details, such as where they work or what car they drive
+                    <textarea name="notes" rows="4" maxlength="4000" autocomplete="off"></textarea>
+                  </label>
+                  <button type="button" class="btn small person-remove">Remove this person</button>
+                </fieldset>
+              </template>
             </article>
 
             <article class="card" id="plan">
@@ -264,6 +279,7 @@
   <script src="/evidence-crypto.js"></script>
   <script src="/image-clean.js"></script>
   <script src="/notes-export.js"></script>
+  <script src="/notes-people.js"></script>
   <script src="/log.js"></script>
 </body>
 </html>

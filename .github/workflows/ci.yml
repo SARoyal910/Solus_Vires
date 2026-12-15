@@ -152,5 +152,8 @@ jobs:
       - run: node tests/browser/notes_pin_change.mjs
         env:
           CHROME: /usr/bin/google-chrome
+      - run: node tests/browser/notes_people.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
       - if: failure()
         run: docker compose -p solusvires-preview -f docker-compose.test.yml logs preview

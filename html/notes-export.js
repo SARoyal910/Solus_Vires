@@ -123,10 +123,28 @@
 
   // Written for whoever reads the copy (an advocate, a lawyer, a court), so
   // third person, where the Notes page speaks to the survivor directly.
-  const PROFILE_TITLE = "The person causing harm";
   const PROFILE_FIELDS = [["name", "Name(s) they use"], ["relationship", "Relationship to me"], ["notes", "Other details"]];
 
-  function buildModel({ profile, plan, entries, exportedAt, attestations, attestationKey }) {
+  // people (from NotesPeople.read) -> { title, persons: [{ heading, fields }] },
+  // or null when nobody has anything filled in. With one person there is no
+  // per-person heading, so a single profile reads as it always did.
+  // "Person N" counts from the whole list, the way the Notes page numbers
+  // people, so an entry's "Person 3" is the third person here too.
+  function peopleSection(people) {
+    const filled = [];
+    (people || []).forEach((p, i) => {
+      const fields = PROFILE_FIELDS.filter(([key]) => String(p[key] || "").trim()).map(([key, label]) => [label, p[key]]);
+      if (fields.length) filled.push({ number: i + 1, name: String(p.name || "").trim(), fields });
+    });
+    if (!filled.length) return null;
+    const many = filled.length > 1;
+    return {
+      title: many ? "The people causing harm" : "The person causing harm",
+      persons: filled.map((p) => ({ heading: many ? `Person ${p.number}${p.name ? `: ${p.name}` : ""}` : "", fields: p.fields })),
+    };
+  }
+
+  function buildModel({ people, plan, entries, exportedAt, attestations, attestationKey }) {
     const sorted = [...(entries || [])]
       .filter((e) => e && !e.unreadable)
       .sort((a, b) => (a.entry_date || "").localeCompare(b.entry_date || "") || String(a.created_at || "").localeCompare(String(b.created_at || "")));
@@ -140,7 +158,7 @@
     const forItem = (kind, id) => attestationSummary(byItem.get(`${kind}:${id}`));
     return {
       exportedAt: exportedAt || new Date(),
-      profile: profile && (profile.name || profile.relationship || profile.notes) ? profile : null,
+      people: peopleSection(people),
       plan: planHasContent(plan) ? plan : null,
       entries: sorted.map((e, i) => ({
         number: i + 1,
@@ -151,6 +169,7 @@
         title: e.title || "",
         saved: localStamp(e.created_at),
         text: e.text || "",
+        involved: (e.involved || []).filter(Boolean),
         attested: forItem("entry", e.id),
         photos: (e.photos || []).map((p) => ({
           name: p.name || "photo",
@@ -211,15 +230,17 @@
       "",
     ];
     if (model.unreadable) out.push(`${model.unreadable} entr${model.unreadable === 1 ? "y" : "ies"} could not be read with this PIN and are not included.`, "");
-    if (model.profile) {
-      out.push(PROFILE_TITLE.toUpperCase(), "-".repeat(PROFILE_TITLE.length));
-      for (const [key, label] of PROFILE_FIELDS) {
-        const value = model.profile[key];
-        if (!value) continue;
-        if (value.includes("\n")) out.push(`${label}:`, ...value.split("\n").map((l) => `  ${l}`));
-        else out.push(`${label}: ${value}`);
+    if (model.people) {
+      out.push(model.people.title.toUpperCase(), "-".repeat(model.people.title.length));
+      for (const person of model.people.persons) {
+        if (person.heading) out.push(person.heading);
+        const indent = person.heading ? "  " : "";
+        for (const [label, value] of person.fields) {
+          if (value.includes("\n")) out.push(`${indent}${label}:`, ...value.split("\n").map((l) => `${indent}  ${l}`));
+          else out.push(`${indent}${label}: ${value}`);
+        }
+        out.push("");
       }
-      out.push("");
     }
     if (model.plan) out.push("SAFETY PLAN", "-----------", ...planLines(model.plan));
     out.push("ENTRIES (oldest first)", "----------------------");
@@ -227,6 +248,7 @@
     for (const e of model.entries) {
       out.push("", `${e.number}. ${e.date}${e.isoDate ? ` (${e.isoDate}${e.approx ? ", approximate" : ""})` : ""}`);
       if (e.title) out.push(`   Title: ${e.title}`);
+      if (e.involved.length) out.push(`   Who was involved: ${e.involved.join(", ")}`);
       out.push(`   Saved: ${e.saved}`);
       if (e.attested) out.push(`   ${attestLine(e.attested)}`);
       out.push("");
@@ -263,16 +285,15 @@
     if (model.unreadable) head.append(el("p", "export-note", `${model.unreadable} entr${model.unreadable === 1 ? "y" : "ies"} could not be read with this PIN and are not included.`));
     container.append(head);
 
-    if (model.profile) {
+    if (model.people) {
       const s = el("section", "export-section");
-      s.append(el("h2", null, PROFILE_TITLE));
-      const dl = el("dl");
-      for (const [key, label] of PROFILE_FIELDS) {
-        const value = model.profile[key];
-        if (!value) continue;
-        dl.append(el("dt", null, label), el("dd", null, value));
+      s.append(el("h2", null, model.people.title));
+      for (const person of model.people.persons) {
+        if (person.heading) s.append(el("h3", null, person.heading));
+        const dl = el("dl");
+        for (const [label, value] of person.fields) dl.append(el("dt", null, label), el("dd", null, value));
+        s.append(dl);
       }
-      s.append(dl);
       container.append(s);
     }
 
@@ -305,6 +326,7 @@
       const art = el("article", "export-entry");
       art.append(el("h3", null, `${e.number}. ${e.date}${e.title ? `: ${e.title}` : ""}`));
       art.append(el("p", "export-meta", `Date given: ${e.isoDate || "none"}${e.approx ? " (approximate)" : ""} · Saved: ${e.saved}`));
+      if (e.involved.length) art.append(el("p", "export-meta", `Who was involved: ${e.involved.join(", ")}`));
       if (e.attested) art.append(el("p", "export-meta export-attest", attestLine(e.attested)));
       art.append(el("p", "export-text", e.text));
       for (const p of e.photos) {

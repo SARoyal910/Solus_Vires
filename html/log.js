@@ -37,11 +37,14 @@
   // Everything decrypted lives here while unlocked, and only here and in
   // the DOM; lockNow() empties both.
   const state = {
-    profile: null,
+    // people: the list the rest of the page uses. profileRaw: the decrypted
+    // profile exactly as stored, for the verification file (like entry.plain).
+    people: [],
+    profileRaw: null,
     plan: null,
     // plain is the decrypted object exactly as stored, so the verification
     // file can compare it byte for byte with what verify.html decrypts.
-    entries: [], // { id, created_at, entry_date, text, title, date_approx, plain, unreadable }
+    entries: [], // { id, created_at, entry_date, text, title, date_approx, people, plain, unreadable }
     photos: new Map(), // id -> { id, entry_id, created_at, size, meta, bytes, url }
   };
 
@@ -60,7 +63,8 @@
     pendingConfirmPin = null;
     if (autoLockTimer) clearTimeout(autoLockTimer);
     for (const photo of state.photos.values()) if (photo.url) URL.revokeObjectURL(photo.url);
-    state.profile = null;
+    state.people = [];
+    state.profileRaw = null;
     state.plan = null;
     state.entries = [];
     state.photos = new Map();
@@ -68,7 +72,8 @@
     document.getElementById("entries-list").textContent = "";
     document.getElementById("vault-summary").textContent = "";
     setEntriesState(null);
-    document.getElementById("profile-form").reset();
+    renderPeopleForm([]);
+    renderComposerPeople();
     document.getElementById("plan-form").reset();
     document.getElementById("entry-form").reset();
     clearTray();
@@ -168,7 +173,7 @@
 
   const DRAFT_HOLD_MS = 10 * 60 * 1000;
   const PIN_CHANGED_MESSAGE = "Your notes PIN was changed on another device. Unlock with the new PIN.";
-  let heldDraft = null; // { text, title, entry_date, date_approx, files, timer }
+  let heldDraft = null; // { text, title, entry_date, date_approx, people, files, timer }
   let entryTextSaved = false;
 
   function dropHeldDraft() {
@@ -188,6 +193,7 @@
       title: f.title.value,
       entry_date: f.entry_date.value,
       date_approx: f.date_approx.checked,
+      people: composerPeopleIds(),
       files,
       timer: setTimeout(() => {
         heldDraft = null;
@@ -217,6 +223,7 @@
     f.title.value = draft.title;
     f.entry_date.value = draft.entry_date || f.entry_date.value;
     f.date_approx.checked = draft.date_approx;
+    renderComposerPeople(draft.people);
     if (draft.files.length) addToTray(draft.files);
     entryStatus.textContent = "Here's what you were writing. It isn't saved yet; press Save privately to save it under your new PIN.";
   }
@@ -252,11 +259,125 @@
     const data = await tryDecrypt(profile);
     assertCurrent(gen);
     if (!data) return; // can't happen past the key-check; leave fields blank
-    state.profile = data;
-    const form = document.getElementById("profile-form");
-    form.name.value = data.name || "";
-    form.relationship.value = data.relationship || "";
-    form.notes.value = data.notes || "";
+    state.profileRaw = data;
+    state.people = NotesPeople.read(data);
+    renderPeopleForm(state.people);
+    renderComposerPeople();
+  }
+
+  // ---------- People: "About the person hurting you" ----------
+  // The form holds unsaved edits; state.people only changes on a save. One
+  // encrypted record holds everyone, so the server never sees how many.
+
+  const peopleList = document.getElementById("people-list");
+  const personTemplate = document.getElementById("person-template");
+
+  function newPersonId() {
+    return crypto.randomUUID();
+  }
+
+  function linkedEntryCount(personId) {
+    return state.entries.filter((e) => !e.unreadable && e.people.includes(personId)).length;
+  }
+
+  // Legends, the heading, the add button and the limit note follow the list.
+  function refreshPeopleChrome() {
+    const fieldsets = [...peopleList.querySelectorAll(".person-fieldset")];
+    const many = fieldsets.length > 1;
+    fieldsets.forEach((fs, i) => {
+      const name = fs.querySelector("input[name=name]").value.trim();
+      fs.querySelector(".person-legend").textContent = many ? `Person ${i + 1}${name ? `: ${name}` : ""}` : "";
+      fs.querySelector(".person-legend").hidden = !many;
+      const remove = fs.querySelector(".person-remove");
+      remove.setAttribute("aria-label", `Remove ${name || `person ${i + 1}`}`);
+    });
+    document.getElementById("people-title").textContent = many ? "About the people hurting you" : "About the person hurting you";
+    const full = fieldsets.length >= NotesPeople.MAX_PEOPLE;
+    const addBtn = document.getElementById("add-person-btn");
+    addBtn.hidden = full;
+    addBtn.textContent = fieldsets.length ? "Add another person" : "Add a person";
+    const limit = document.getElementById("people-limit");
+    limit.hidden = !full;
+    limit.textContent = full ? `You can keep details for up to ${NotesPeople.MAX_PEOPLE} people.` : "";
+  }
+
+  function addPersonFieldset(person) {
+    const fs = personTemplate.content.firstElementChild.cloneNode(true);
+    fs.dataset.id = person.id;
+    for (const field of ["name", "relationship", "notes"]) fs.querySelector(`[name=${field}]`).value = person[field] || "";
+    fs.querySelector("input[name=name]").addEventListener("input", refreshPeopleChrome);
+    fs.querySelector(".person-remove").addEventListener("click", () => removePersonFieldset(fs));
+    peopleList.append(fs);
+    return fs;
+  }
+
+  // An empty vault starts with one blank person, so the card reads as a form
+  // to fill in rather than an empty box.
+  function renderPeopleForm(people) {
+    peopleList.textContent = "";
+    const list = people.length ? people : [{ id: newPersonId(), name: "", relationship: "", notes: "" }];
+    for (const person of list) addPersonFieldset(person);
+    refreshPeopleChrome();
+  }
+
+  function removePersonFieldset(fs) {
+    const status = document.getElementById("profile-status");
+    const label = NotesPeople.label(readPersonFieldset(fs), [...peopleList.children].indexOf(fs));
+    const linked = linkedEntryCount(fs.dataset.id);
+    fs.remove();
+    if (!peopleList.querySelector(".person-fieldset")) addPersonFieldset({ id: newPersonId() });
+    refreshPeopleChrome();
+    const links = linked ? ` ${plural(linked, "entry", "entries")} will no longer say ${label} was involved; the entries themselves stay.` : "";
+    status.textContent = `Removed ${label}. Press Save details to keep this change, or lock the page to undo it.${links}`;
+    document.getElementById("add-person-btn").focus();
+  }
+
+  function readPersonFieldset(fs) {
+    const value = (name) => fs.querySelector(`[name=${name}]`).value;
+    return { id: fs.dataset.id, name: value("name"), relationship: value("relationship"), notes: value("notes") };
+  }
+
+  // Blank people are dropped, unless an entry is linked to them.
+  function readPeopleForm() {
+    return [...peopleList.querySelectorAll(".person-fieldset")]
+      .map(readPersonFieldset)
+      .filter((p) => !NotesPeople.isBlank(p) || linkedEntryCount(p.id));
+  }
+
+  document.getElementById("add-person-btn").addEventListener("click", () => {
+    if (peopleList.querySelectorAll(".person-fieldset").length >= NotesPeople.MAX_PEOPLE) return;
+    const fs = addPersonFieldset({ id: newPersonId() });
+    refreshPeopleChrome();
+    fs.querySelector("input[name=name]").focus();
+  });
+
+  // A checkbox per saved person. checkedIds keeps a selection across redraws.
+  function buildPeopleChecks(box, checkedIds) {
+    box.textContent = "";
+    const checked = new Set(checkedIds);
+    state.people.forEach((person, i) => {
+      const label = document.createElement("label");
+      label.className = "progress-check";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = person.id;
+      input.checked = checked.has(person.id);
+      label.append(input, " ", NotesPeople.label(person, i));
+      box.append(label);
+    });
+  }
+
+  function checkedIdsIn(box) {
+    return [...box.querySelectorAll("input[type=checkbox]:checked")].map((el) => el.value);
+  }
+
+  function composerPeopleIds() {
+    return checkedIdsIn(document.getElementById("composer-people"));
+  }
+
+  function renderComposerPeople(checkedIds = composerPeopleIds()) {
+    buildPeopleChecks(document.getElementById("composer-people"), checkedIds);
+    document.getElementById("composer-people-hint").hidden = state.people.length > 0;
   }
 
   // ---------- Safety plan (P2-E8) ----------
@@ -430,6 +551,7 @@
         text: data ? data.text || "" : "",
         title: data ? data.title || "" : "",
         date_approx: !!(data && data.date_approx),
+        people: NotesPeople.idsOn(data),
         plain: data,
         unreadable: !data,
       });
@@ -538,6 +660,7 @@
     text.className = "entry-text";
     text.textContent = entry.unreadable ? "This entry could not be read with the current PIN." : entry.text;
     body.append(text);
+    if (!entry.unreadable) body.append(buildEntryPeople(entry));
     for (const photo of photosFor(entry.id)) renderPhoto(photo, body);
 
     const actions = document.createElement("div");
@@ -583,6 +706,88 @@
     body.append(actions);
     card.append(body);
     return card;
+  }
+
+  // Who was involved, inside the opened entry only: a closed entry shows just
+  // its date and title, so a glance at the screen never shows a name.
+  function buildEntryPeople(entry) {
+    const box = document.createElement("div");
+    box.className = "entry-people";
+    const line = document.createElement("p");
+    line.className = "entry-people-line";
+    const names = NotesPeople.namesFor(entry.people, state.people);
+    line.textContent = names.length ? `Who was involved: ${names.join(", ")}` : "";
+    line.hidden = !names.length;
+    box.append(line);
+    if (!state.people.length) return box;
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "btn small";
+    edit.textContent = names.length ? "Change who was involved" : "Mark who was involved";
+    edit.setAttribute("aria-expanded", "false");
+    box.append(edit);
+
+    const editor = document.createElement("fieldset");
+    editor.className = "people-picker entry-people-editor";
+    editor.hidden = true;
+    const legend = document.createElement("legend");
+    legend.textContent = "Who was involved";
+    const checks = document.createElement("div");
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "btn small primary";
+    save.textContent = "Save";
+    const status = document.createElement("p");
+    status.className = "status";
+    status.setAttribute("aria-live", "polite");
+    editor.append(legend, checks, save, status);
+    box.append(editor);
+
+    edit.addEventListener("click", () => {
+      editor.hidden = !editor.hidden;
+      edit.setAttribute("aria-expanded", String(!editor.hidden));
+      if (!editor.hidden) {
+        buildPeopleChecks(checks, entry.people);
+        (checks.querySelector("input") || save).focus();
+      }
+    });
+    save.addEventListener("click", () => saveEntryPeople(entry, checkedIdsIn(checks), save, status));
+    return box;
+  }
+
+  // Re-encrypts the entry exactly as it was, with only its people changed.
+  async function saveEntryPeople(entry, ids, button, status) {
+    // Links to people removed from the list stay as they were: they're
+    // invisible, and dropping them here would be a change nobody asked for.
+    const known = new Set(state.people.map((p) => p.id));
+    const kept = entry.people.filter((id) => !known.has(id));
+    const people = [...kept, ...ids];
+    const plain = { ...entry.plain };
+    if (people.length) plain.people = people;
+    else delete plain.people;
+    button.disabled = true;
+    status.textContent = "Saving…";
+    try {
+      const blob = await EvidenceCrypto.encryptJSON(cryptoKey, plain);
+      const res = await api(`/api/evidence/entries/${entry.id}`, { method: "PUT", body: JSON.stringify(blob) });
+      if (!res.ok) throw new Error("not saved");
+      entry.plain = plain;
+      entry.people = NotesPeople.idsOn(plain);
+      renderEntries();
+      const card = document.querySelector(`#entries-list .entry-card[data-id="${entry.id}"]`);
+      if (card) {
+        card.open = true;
+        const saved = card.querySelector(".entry-people-line");
+        saved.hidden = false;
+        if (!saved.textContent) saved.textContent = "No one marked as involved.";
+        card.querySelector(".entry-people button").focus();
+      }
+    } catch (e) {
+      if (e instanceof PinChanged || (e && e.message === "not authenticated")) return;
+      status.textContent = "Couldn't save that right now. The entry is unchanged.";
+      button.disabled = false;
+    }
   }
 
   // Redraws the list, keeping open whichever entries were open.
@@ -743,7 +948,7 @@
     for (const card of document.querySelectorAll("#entries-list .entry-card")) {
       const entry = state.entries.find((e) => e.id === card.dataset.id);
       const haystack = entry
-        ? [entry.title, entry.text, entry.entry_date, NotesExport.longDate(entry.entry_date), ...photosFor(entry.id).map((p) => p.meta.name)].join(" ").toLowerCase()
+        ? [entry.title, entry.text, entry.entry_date, NotesExport.longDate(entry.entry_date), ...NotesPeople.namesFor(entry.people, state.people), ...photosFor(entry.id).map((p) => p.meta.name)].join(" ").toLowerCase()
         : "";
       const match = !query || haystack.includes(query);
       // An entry waiting out its undo window stays hidden whatever the search.
@@ -756,6 +961,8 @@
   async function enterUnlocked(pinLength) {
     setVaultEmpty(true);
     buildPlanForm();
+    renderPeopleForm([]);
+    renderComposerPeople([]);
     document.getElementById("short-pin-notice").hidden = pinLength >= EvidenceCrypto.PIN_MIN_LENGTH;
     showView("unlocked");
     scheduleAutoLock();
@@ -820,10 +1027,11 @@
       }
       exportAttestations = attestations;
       exportModel = NotesExport.buildModel({
-        profile: state.profile,
+        people: state.people,
         plan: state.plan,
         entries: state.entries.map((e) => ({
           ...e,
+          involved: NotesPeople.namesFor(e.people, state.people),
           photos: photosFor(e.id).map((p) => ({ ...p.meta, id: p.id, created_at: p.created_at, size: p.size, url: p.url })),
         })),
         exportedAt: new Date(),
@@ -1136,17 +1344,22 @@
   document.getElementById("profile-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const status = document.getElementById("profile-status");
-    const form = event.target;
     if (!readyForFirstSave(status)) return;
-    const profile = { name: form.name.value, relationship: form.relationship.value, notes: form.notes.value };
+    const people = readPeopleForm();
+    const profile = NotesPeople.write(people);
     const blob = await EvidenceCrypto.encryptJSON(cryptoKey, profile);
     try {
       const res = await api("/api/evidence/case-profile", { method: "PUT", body: JSON.stringify(blob) });
       if (!res.ok) throw new Error("not saved");
-      state.profile = profile;
+      state.profileRaw = profile;
+      state.people = NotesPeople.read(profile);
       setVaultEmpty(false);
+      renderPeopleForm(state.people);
+      renderComposerPeople();
+      renderEntries();
       status.textContent = "Saved.";
     } catch (e) {
+      if (e instanceof PinChanged || (e && e.message === "not authenticated")) return;
       status.textContent = "Unable to save right now.";
     }
   });
@@ -1186,6 +1399,7 @@
   function resetComposer() {
     entryForm.reset();
     entryForm.entry_date.value = localToday();
+    renderComposerPeople([]);
     clearTray();
   }
 
@@ -1323,6 +1537,8 @@
     const title = entryForm.title.value.trim();
     if (title) note.title = title;
     if (entryForm.date_approx.checked) note.date_approx = true;
+    const people = composerPeopleIds();
+    if (people.length) note.people = people;
     return note;
   }
 
@@ -1431,7 +1647,7 @@
       }
       if (rawProfile) {
         const rows = exportAttestations.filter((r) => r.kind === "profile");
-        items.push({ kind: "profile", id: rows.length ? rows[0].item_id : null, ciphertext: rawProfile.ciphertext, iv: rawProfile.iv, plaintext: state.profile, attestations: rows });
+        items.push({ kind: "profile", id: rows.length ? rows[0].item_id : null, ciphertext: rawProfile.ciphertext, iv: rawProfile.iv, plaintext: state.profileRaw, attestations: rows });
       }
       if (rawPlan) {
         const rows = exportAttestations.filter((r) => r.kind === "plan");

@@ -1752,6 +1752,94 @@ html.theme-plain .reveal-ready .section-head {
   transform: none;
 }
 
+/* People in "About the person hurting you", and who was involved in an entry */
+.people-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.person-fieldset {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0 0 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.person-legend {
+  margin-bottom: 0.6rem;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.person-fieldset .person-remove {
+  justify-self: start;
+}
+
+#add-person-btn {
+  justify-self: start;
+}
+
+.people-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.people-picker .progress-check {
+  margin-top: 0;
+}
+
+.entry-people {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin: 0.85rem 0;
+}
+
+.entry-people-line {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.entry-people-editor {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.entry-people-editor legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+
+.entry-people-editor > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.entry-people-editor .progress-check {
+  margin-top: 0;
+}
+
+.entry-people-editor .btn {
+  justify-self: start;
+}
+
+/* Stays in the page (an aria-live region must exist before it speaks), but
+   takes no room until there is something to say. */
+.entry-people-editor .status {
+  min-height: 0;
+  margin: 0;
+}
+
 .export-doc {
   margin-top: 1.5rem;
   padding: clamp(1rem, 4vw, 2.5rem);

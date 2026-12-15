@@ -1,6 +1,8 @@
 # Plan: more than one person in "About the person hurting you"
 
-Status: **proposed, not approved.** Written 2026-12-15. Nothing here is built.
+Status: **approved and built 2026-12-15**: option A, up to 10 people, and
+linking notes to people included (decision 3 changed from the recommendation;
+see "Linking notes", below). Structured fields (decision 5) not built.
 
 ## Problem
 
@@ -58,7 +60,8 @@ gets "people").
 - **More private.** With separate rows, the server would learn *how many*
   people each survivor is documenting. That is metadata about their situation,
   and a subpoena or a breach would reveal it. Inside one encrypted record, the
-  server learns nothing new, not even the count.
+  count is not stored anywhere the server can read; the only trace is that
+  the one record gets larger, the same as when a single profile gets longer.
 - **Smaller and safer.** No migration, no API version change, no change to the
   PIN-change path, which is the riskiest code in the vault.
 - **The structural-privacy guarantee stays word for word**
@@ -106,8 +109,8 @@ count), and about twice the tests of option A.
    free-text field still exists.
 3. **Linking notes to a person** (a "Who was involved" choice on each note).
    Recommendation: **not in this change.** It's worth doing later. With option A the
-   link would live inside each note's encryption, so the server still learns
-   nothing.
+   link would live inside each note's encryption, out of the server's reach.
+   **Decision: include now** (built; see "Linking notes").
 4. **Wording.** Section title stays "About the person hurting you"; once there are
    two people it becomes "About the people hurting you", the button reads "Add
    another person", and each card is headed with the name typed in (or "Person 2"
@@ -119,6 +122,29 @@ count), and about twice the tests of option A.
    "Other details" free text, and ask an advocate which fields matter before
    adding any. A field list we invent ourselves risks implying legal guidance
    we haven't verified (CLAUDE.md rule 7).
+
+## Linking notes (approved, built)
+
+Each note's decrypted object can carry `people: [id, ...]`, only when at
+least one person is marked (a note with no one marked encrypts exactly as
+before). The ids are the random client-side ids from the profile.
+
+- **Choosing:** step 3 of the new-entry form, "Who was involved (optional)",
+  has a checkbox per saved person; with nobody saved it points to the
+  people card instead.
+- **Changing later:** an opened note has "Mark/Change who was involved",
+  which re-encrypts that one note with only `people` changed and saves it
+  with the existing `PUT /api/evidence/entries/{id}` (attested as `edited`).
+  No other part of the note is touched.
+- **Showing:** "Who was involved: ..." inside the opened note only. A closed
+  note still shows just its date and title, so no name shows at a glance.
+- **Search** matches the names. The **export** adds the same line to each note.
+- **Removing a person** keeps their id on notes (invisible from then on)
+  rather than rewriting every note; the page says how many notes it affects
+  before the removal is saved.
+- **Privacy:** the links live inside each note's encryption, so the server
+  cannot read which notes involve whom. It still sees each record's size, as it
+  always has; a larger profile or note is the only trace.
 
 ## Implementation steps (option A)
 
