@@ -42,7 +42,7 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 
 **Contact exits: Unsubscribe, lost link, stop confirmation, text emails (built 2026-12-15, on `main`, not deployed)**
 - [ ] Deploy with `scripts/deploy.sh` (no migration, no new env var)
-- [ ] In Brevo, Transactional > Settings > Tracking: set "Anonymous email tracking" to Yes. Then add to the Brevo card on `html/privacy.html`: "Brevo doesn't tie those counts to the person." (left out until it's true)
+- [x] In Brevo, Transactional > Settings > Tracking: "Anonymous email tracking" set to Yes (owner, 2026-12-15); the privacy page's Brevo card now says so
 - [ ] After the deploy, resend your own invite: Gmail shows "Unsubscribe" next to the sender (it can take a few sends from a new domain before Gmail shows it), "Show original" has a text/plain part, and `/checkin-invite.html` with no link shows "Get your check-in link again"
 
 **Decisions**
