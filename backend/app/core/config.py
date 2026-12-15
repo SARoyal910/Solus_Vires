@@ -32,6 +32,7 @@ class Settings:
     checkin_alert_loop_enabled: bool
     healthcheck_ping_url: str
     checkin_alert_repeat_hours: int
+    checkin_push_reminder_hours: tuple[int, ...]
     invite_emails_per_day: int
     contact_note_key: str
     attestation_private_key: str
@@ -43,6 +44,12 @@ class Settings:
     abuse_alert_threshold: int
     beta_signups_open: bool
     beta_invite_codes: tuple[str, ...]
+
+
+def _hours_list(raw: str) -> tuple[int, ...]:
+    """"1,3" -> (1, 3): whole hours, ascending, duplicates and non-positive dropped. Empty turns it off."""
+    hours = {int(part) for part in raw.split(",") if part.strip()}
+    return tuple(sorted(h for h in hours if h > 0))
 
 
 def _flag(name: str, default: bool) -> bool:
@@ -94,6 +101,10 @@ def get_settings() -> Settings:
         # alert pass, so a stalled loop pages someone. Empty = off.
         healthcheck_ping_url=os.getenv("HEALTHCHECK_PING_URL", "").strip(),
         checkin_alert_repeat_hours=int(os.getenv("CHECKIN_ALERT_REPEAT_HOURS", "6")),
+        # Phone-only reminders between the first alert and its first repeat,
+        # in hours after the first alert. Push costs nothing per message, so
+        # the first hours get faster nudges without spending the email quota.
+        checkin_push_reminder_hours=_hours_list(os.getenv("CHECKIN_PUSH_REMINDER_HOURS", "1,3")),
         # Invite emails one account may send in 24 h (P3-J4). The alert path
         # shares the email quota; this keeps one account from spending it.
         invite_emails_per_day=int(os.getenv("INVITE_EMAILS_PER_DAY", "10")),

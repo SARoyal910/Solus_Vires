@@ -45,6 +45,10 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [x] In Brevo, Transactional > Settings > Tracking: "Anonymous email tracking" set to Yes (owner, 2026-12-15); the privacy page's Brevo card now says so
 - [ ] After the deploy, resend your own invite: Gmail shows "Unsubscribe" next to the sender (it can take a few sends from a new domain before Gmail shows it), "Show original" has a text/plain part, and `/checkin-invite.html` with no link shows "Get your check-in link again"
 
+**Phone reminders 1 and 3 hours after the first alert (built 2026-12-15, on `main`, not deployed)**
+- [ ] Deploy with `scripts/deploy.sh`. It has a migration (`0015`, adds `checkin_schedules.push_reminders_sent`), so keep the backup step. No env change needed: `CHECKIN_PUSH_REMINDER_HOURS` defaults to `1,3` (empty turns reminders off)
+- [ ] Real phone: with notifications on for your own contact, let a check-in lapse and confirm the reminders arrive about 1 and 3 hours after the first alert, with no extra emails
+
 **Decisions**
 - [ ] Pick a public contact address and a reply window, then set `CONTACT_INBOX_EMAIL` (the form is built and stays off until then; the default wording says 7 days) (P2-C5)
 - [ ] Pick an address for operator alerts (`OPERATOR_ALERT_EMAIL`) and name a second person for incidents (`docs/INCIDENT_PLAN.md`)

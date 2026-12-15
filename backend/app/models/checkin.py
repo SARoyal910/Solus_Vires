@@ -86,6 +86,9 @@ class CheckinSchedule(Base):
     # Alerts sent since the last check-in: numbers repeats, and a check-in
     # with this above zero sends contacts a stand-down.
     alerts_sent_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Phone-only reminders sent after the first alert of this episode
+    # (CHECKIN_PUSH_REMINDER_HOURS). Reset with alerts_sent_count.
+    push_reminders_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # Contacts who pressed "I've got this" during the current alert episode
     # (P3-I3): a count and the first time, nothing about who. Reset with
     # alerts_sent_count when the survivor checks in.
@@ -114,7 +117,7 @@ class CheckinAlertLog(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # alert | stand_down | turned_off
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # alert | reminder | stand_down | turned_off
     alert_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     contacts_notified: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     emails_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

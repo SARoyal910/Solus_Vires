@@ -39,6 +39,10 @@ page.on("request", (req) => {
     return json(200, stored);
   }
   if (path === "/api/checkin/schedule") return json(200, stored);
+  if (path === "/api/checkin/alerts") return json(200, [
+    { kind: "reminder", alert_number: null, contacts_notified: 1, emails_sent: 0, emails_via_fallback: 0, pushes_sent: 1, pushes_failed: 0, created_at: "2026-12-15T18:00:00Z" },
+    { kind: "alert", alert_number: 1, contacts_notified: 2, emails_sent: 2, emails_via_fallback: 0, pushes_sent: 1, pushes_failed: 0, created_at: "2026-12-15T17:00:00Z" },
+  ]);
   return json(200, []);
 });
 await page.goto(`${BASE}/checkin.html`, { waitUntil: "load" });
@@ -88,6 +92,8 @@ check("1 hour, the shortest, saves", (await server()) === "1/2", await server())
 
 await page.evaluate(() => { const f = document.getElementById("schedule-form"); f.grace_unit.value = "days"; f.grace_unit.dispatchEvent(new Event("change")); f.grace_value.value = "1"; f.grace_value.dispatchEvent(new Event("input")); });
 check("the unit reads 'day' next to 1", await page.$eval("#schedule-form", (f) => f.grace_unit.selectedOptions[0].textContent === "day"));
+const history = await page.$$eval("#alert-history li", (items) => items.map((li) => li.textContent));
+check("a phone reminder shows in the history, saying no email went", history.some((t) => /Phone reminder sent to 1 contact with notifications on \(1 push sent; no email\)\./.test(t)), history.join(" | "));
 await browser.close();
 console.log(`\n${results.filter(Boolean).length}/${results.length} passed`);
 process.exit(results.every(Boolean) ? 0 : 1);

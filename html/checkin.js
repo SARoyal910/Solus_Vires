@@ -429,6 +429,9 @@
       const label = entry.alert_number > 1 ? `Alert ${entry.alert_number}` : "Alert";
       return `${when}: ${label} sent to ${people} (${channels}).`;
     }
+    if (entry.kind === "reminder") {
+      return `${when}: Phone reminder sent to ${people} with notifications on (${entry.pushes_sent} push${entry.pushes_sent === 1 ? "" : "es"} sent${entry.pushes_failed ? `, ${entry.pushes_failed} failed` : ""}; no email).`;
+    }
     if (entry.kind === "turned_off") {
       return `${when}: You turned check-ins off; ${people} told the alerts stopped (${channels}).`;
     }

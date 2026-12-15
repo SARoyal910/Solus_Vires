@@ -104,14 +104,38 @@ def _repeat_phrase(repeat_hours: int) -> str:
     return "every hour" if repeat_hours == 1 else f"every {repeat_hours} hours"
 
 
+def _push_reminder_hours(settings) -> tuple[int, ...]:
+    """The reminder hours that fall before the first repeat; later ones would never be sent."""
+    return tuple(h for h in settings.checkin_push_reminder_hours if h < settings.checkin_alert_repeat_hours)
+
+
+def _hours_phrase(hours: tuple[int, ...]) -> str:
+    """(1, 3) -> "1 and 3 hours"; (1,) -> "1 hour"; (1, 2, 4) -> "1, 2 and 4 hours"."""
+    words = [str(h) for h in hours]
+    joined = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+    return f"{joined} hour" if hours == (1,) else f"{joined} hours"
+
+
 def _alert_label(number: int) -> str:
     return "Check-in alert" if number <= 1 else f"Check-in alert {number}"
 
 
 def _alert_email_html(
-    name: str, manage_url: str, base_url: str, repeat_hours: int, number: int = 1, note: str | None = None
+    name: str,
+    manage_url: str,
+    base_url: str,
+    repeat_hours: int,
+    number: int = 1,
+    note: str | None = None,
+    reminder_hours: tuple[int, ...] = (),
 ) -> str:
     username = html_escape(name)
+    reminder_line = (
+        f"<p>If you turned on notifications, you'll also get a reminder on your phone "
+        f"{_hours_phrase(reminder_hours)} after this first alert.</p>"
+        if number <= 1 and reminder_hours
+        else ""
+    )
     repeat_line = (
         "" if number <= 1 else f"<p>This is alert number {number}: {username} still hasn't checked in.</p>"
     )
@@ -130,6 +154,7 @@ def _alert_email_html(
     be afraid of. If you believe they are in danger right now, call 911.</p>
     <p><a href="{base_url}/if-you-get-an-alert.html">What to do when you get this alert</a></p>
     <p>You'll get this alert again {_repeat_phrase(repeat_hours)} until {username} checks in.</p>
+    {reminder_line}
     <p><a href="{manage_url}">What to do now, how to tell other contacts you're on it, or how to stop these
     alerts</a></p>
     """.strip()
@@ -522,6 +547,7 @@ class CheckinService:
         if was_active and not payload.active and schedule.alerts_sent_count > 0:
             stand_down = "turned_off"
             schedule.alerts_sent_count = 0
+            schedule.push_reminders_sent = 0
             schedule.last_alert_sent_at = None
             schedule.ack_count = 0
             schedule.first_ack_at = None
@@ -535,6 +561,7 @@ class CheckinService:
             schedule.last_checkin_at = now
             schedule.last_alert_sent_at = None
             schedule.alerts_sent_count = 0
+            schedule.push_reminders_sent = 0
         if payload.active:
             # Recomputed on every save, so shortening the interval takes
             # effect now rather than after the old deadline (review M4). A
@@ -559,6 +586,7 @@ class CheckinService:
         schedule.next_deadline_at = now + timedelta(hours=schedule.interval_hours)
         schedule.last_alert_sent_at = None
         schedule.alerts_sent_count = 0
+        schedule.push_reminders_sent = 0
         schedule.ack_count = 0
         schedule.first_ack_at = None
         db.commit()
@@ -656,18 +684,23 @@ class CheckinService:
     # ---------- Background alert loop ----------
 
     def _notify_contacts(
-        self, db: Session, user: User, *, push_title: str, push_body_for, subject_for, html_for
+        self, db: Session, user: User, *, push_title: str, push_body_for, subject_for=None, html_for=None
     ) -> CheckinAlertLog:
         """Pushes to every device and emails every accepted contact; returns counts for the log.
 
         push_body_for(name), subject_for(name) and html_for(manage_url, name)
         are called per contact, with the name that contact knows the survivor by.
+        Without subject_for and html_for it is push only (a phone reminder),
+        and only contacts with a device count as notified.
         """
+        email = subject_for is not None and html_for is not None
         contacts = (
             db.query(TrustedContact)
             .filter(TrustedContact.user_id == user.id, TrustedContact.status == "accepted")
             .all()
         )
+        if not email:
+            contacts = [c for c in contacts if c.subscriptions]
         entry = CheckinAlertLog(
             user_id=user.id,
             contacts_notified=len(contacts),
@@ -715,6 +748,8 @@ class CheckinService:
                 else:
                     entry.pushes_failed += 1
 
+            if not email:
+                continue
             carried_by = send_email(
                 headers=_contact_email_headers(contact.id),
                 to_email=contact.contact_email,
@@ -751,15 +786,49 @@ class CheckinService:
                 settings.checkin_alert_repeat_hours,
                 number,
                 self.read_contact_note(schedule),
+                _push_reminder_hours(settings),
             ),
         )
         entry.kind = "alert"
         entry.alert_number = number
         db.add(entry)
+        if number == 1:
+            schedule.push_reminders_sent = 0
         schedule.alerts_sent_count = number
         schedule.last_alert_sent_at = datetime.now(timezone.utc)
         db.commit()
         logger.info("checkin_alerts_sent")
+
+    def _push_reminder_due(self, schedule: CheckinSchedule, now: datetime) -> int:
+        """How many reminder times have passed since the first alert (0 = none due now).
+
+        Only between the first alert and its first repeat, and not once a
+        contact has said "I've got this": the others can see someone is on it,
+        and the email alerts carry on regardless.
+        """
+        settings = get_settings()
+        hours = _push_reminder_hours(settings)
+        if (schedule.alerts_sent_count or 0) != 1 or schedule.last_alert_sent_at is None or schedule.ack_count:
+            return 0
+        elapsed = now - schedule.last_alert_sent_at
+        passed = sum(1 for h in hours if elapsed >= timedelta(hours=h))
+        return passed if passed > (schedule.push_reminders_sent or 0) else 0
+
+    def _push_reminder_for(self, db: Session, user: User, schedule: CheckinSchedule, passed: int) -> None:
+        """A phone-only reminder to every accepted contact with a device. No email."""
+        entry = self._notify_contacts(
+            db,
+            user,
+            push_title="Solus Vires check-in reminder",
+            push_body_for=lambda name: f"{name} still hasn't checked in. Alerts continue until they do.",
+        )
+        # A missed reminder time (the pass ran late) isn't sent twice: only the latest.
+        schedule.push_reminders_sent = passed
+        if entry.contacts_notified:
+            entry.kind = "reminder"
+            db.add(entry)
+        db.commit()
+        logger.info("checkin_push_reminder_sent" if entry.contacts_notified else "checkin_push_reminder_no_devices")
 
     def send_stand_down(self, user_id: uuid.UUID, reason: str = "checked_in") -> None:
         """Tells contacts who were alerted that the alerts have stopped.
@@ -834,6 +903,11 @@ class CheckinService:
                         schedule.last_alert_sent_at is not None
                         and now - schedule.last_alert_sent_at < repeat_delta
                     ):
+                        passed = self._push_reminder_due(schedule, now)
+                        if passed:
+                            user = db.get(User, schedule.user_id)
+                            if user is not None:
+                                self._push_reminder_for(db, user, schedule, passed)
                         continue
                     user = db.get(User, schedule.user_id)
                     if user is None:
