@@ -83,7 +83,8 @@
         <h1>Your notes</h1>
         <p>Only you can read this content. It is encrypted in this browser before it is saved. Consider your safety before writing anything down on a device someone else can access.</p>
       </div>
-      <div class="actions">
+      <div class="actions journal-actions">
+        <button type="button" class="btn primary" id="new-entry-btn" aria-expanded="false" aria-controls="composer">New entry</button>
         <button type="button" class="btn" id="lock-now-btn">Lock now</button>
         <button type="button" class="btn" id="export-open-btn">Print or save a copy</button>
       </div>
@@ -92,106 +93,148 @@
         Your PIN is shorter than 12 characters. Short PINs are much easier to guess if our database were ever stolen. <a href="#change-pin">Change it to a longer one</a>; a few unrelated words work well.
       </div>
 
-      <div class="notice" id="first-save-warning" hidden>
-        <p><strong>Before you save anything:</strong> your PIN can't be reset or recovered by anyone, including us. If you forget it, everything saved here is lost for good. Write it down now, in the same safe place as your recovery codes.</p>
-        <label class="progress-check">
-          <input type="checkbox" id="first-save-ack">
-          I've written my PIN down somewhere safe.
-        </label>
-      </div>
-
       <div id="vault-main">
-        <article class="card">
-          <h2>Private profile</h2>
-          <p>Optional. Kept only for your own reference, never shown to anyone else, never public or searchable.</p>
-          <form id="profile-form">
-            <label>
-              Name or names used
-              <input type="text" name="name" autocomplete="off">
-            </label>
-            <label>
-              Relationship
-              <input type="text" name="relationship" autocomplete="off">
-            </label>
-            <label>
-              Notes
-              <textarea name="notes" rows="4" autocomplete="off"></textarea>
-            </label>
-            <button type="submit" class="btn primary">Save profile</button>
-            <p id="profile-status" class="status" aria-live="polite"></p>
+        <section id="composer" class="composer" aria-labelledby="composer-title" hidden>
+          <h2 id="composer-title">New entry</h2>
+          <form id="entry-form" class="composer-form">
+            <fieldset class="composer-step">
+              <legend><span class="step-num" aria-hidden="true">1</span> What happened</legend>
+              <label>
+                In your own words
+                <textarea name="text" rows="6" required autocomplete="off"></textarea>
+              </label>
+              <label>
+                Short title (optional)
+                <input type="text" name="title" maxlength="80" autocomplete="off" aria-describedby="entry-title-hint">
+              </label>
+              <p id="entry-title-hint" class="hint">The title and date are all that show until you open an entry. Choose words you'd be comfortable with someone glimpsing, like "Monday evening".</p>
+            </fieldset>
+
+            <fieldset class="composer-step">
+              <legend><span class="step-num" aria-hidden="true">2</span> When</legend>
+              <label>
+                Date
+                <input type="date" name="entry_date" required>
+              </label>
+              <label class="progress-check">
+                <input type="checkbox" name="date_approx">
+                I'm not sure of the exact date
+              </label>
+            </fieldset>
+
+            <fieldset class="composer-step">
+              <legend><span class="step-num" aria-hidden="true">3</span> Photos or screenshots <span class="optional">(optional)</span></legend>
+              <p class="hint">Add as many as you need, one at a time or several at once. Before a photo is encrypted, this page redraws it to remove hidden details such as the location it was taken. Anything visible in the picture stays. Up to 5 MB each after cleaning.</p>
+              <div class="tray-actions">
+                <label class="btn small file-pick">
+                  Add photos
+                  <input type="file" name="photos" accept="image/*" multiple class="visually-hidden">
+                </label>
+                <button type="button" class="btn small" id="tray-previews-btn" aria-pressed="false" hidden>Show previews</button>
+              </div>
+              <p id="tray-status" class="hint" aria-live="polite"></p>
+              <ul id="photo-tray" class="photo-tray"></ul>
+            </fieldset>
+
+            <div class="notice" id="first-save-warning" hidden>
+              <p><strong>Before you save anything:</strong> your PIN can't be reset or recovered by anyone, including us. If you forget it, everything saved here is lost for good. Write it down now, in the same safe place as your recovery codes.</p>
+              <label class="progress-check">
+                <input type="checkbox" id="first-save-ack">
+                I've written my PIN down somewhere safe.
+              </label>
+            </div>
+
+            <div class="actions">
+              <button type="submit" class="btn primary">Save privately</button>
+              <button type="button" class="btn" id="composer-cancel-btn">Close</button>
+            </div>
           </form>
-        </article>
+        </section>
+        <p id="entry-status" class="status" aria-live="polite"></p>
 
-        <article class="card" id="plan">
-          <h2>My safety plan</h2>
-          <p>A private, fillable version of the <a href="/safety.html">Safety Planning</a> page. Fill in what fits and skip the rest. It is encrypted like your notes, and included when you print or save a copy.</p>
-          <details id="plan-details">
-            <summary>Open my plan</summary>
-            <form id="plan-form" class="plan-form">
-              <div id="plan-fields"></div>
-              <button type="submit" class="btn primary">Save plan</button>
-              <p id="plan-status" class="status" aria-live="polite"></p>
-            </form>
-          </details>
-        </article>
+        <section class="journal" aria-labelledby="entries-title">
+          <div class="journal-head">
+            <h2 id="entries-title">Your entries</h2>
+            <p id="vault-summary" class="hint"></p>
+          </div>
+          <label class="search-label">
+            Search your notes
+            <input type="search" id="entry-search" autocomplete="off">
+          </label>
+          <p id="search-status" class="hint" aria-live="polite"></p>
+          <div id="undo-bar" class="undo-bar" role="status" aria-live="polite" hidden>
+            <span id="undo-text"></span>
+            <button type="button" class="btn small" id="undo-btn">Undo</button>
+          </div>
+          <div id="entries-state" class="entries-state" role="status" aria-live="polite" hidden>
+            <p id="entries-state-text"></p>
+            <button type="button" class="btn small" id="entries-retry-btn" hidden>Try again</button>
+            <button type="button" class="btn small" id="entries-first-btn" hidden>Write your first entry</button>
+          </div>
+          <div id="entries-list" class="entries-list"></div>
+        </section>
 
-        <article class="card">
-          <h2>Add an entry</h2>
-          <form id="entry-form">
-            <label>
-              Date
-              <input type="date" name="entry_date" required>
-            </label>
-            <label>
-              What happened
-              <textarea name="text" rows="5" required autocomplete="off"></textarea>
-            </label>
-            <label>
-              Photos or screenshots (optional)
-              <input type="file" name="photos" accept="image/*" multiple>
-            </label>
-            <p class="hint">Before a photo is encrypted, this page redraws it to remove hidden details such as the location it was taken. Anything visible in the picture stays. Up to 5 MB each after cleaning.</p>
-            <button type="submit" class="btn primary">Add entry</button>
-            <p id="entry-status" class="status" aria-live="polite"></p>
-          </form>
-        </article>
+        <section class="more-tools" aria-labelledby="more-tools-title">
+          <h2 id="more-tools-title">More private tools</h2>
+          <div class="grid more-tools-grid">
+            <article class="card">
+              <h3>Private profile</h3>
+              <p>Optional. Kept only for your own reference, never shown to anyone else, never public or searchable.</p>
+              <form id="profile-form">
+                <label>
+                  Name or names used
+                  <input type="text" name="name" autocomplete="off">
+                </label>
+                <label>
+                  Relationship
+                  <input type="text" name="relationship" autocomplete="off">
+                </label>
+                <label>
+                  Notes
+                  <textarea name="notes" rows="4" autocomplete="off"></textarea>
+                </label>
+                <button type="submit" class="btn primary">Save profile</button>
+                <p id="profile-status" class="status" aria-live="polite"></p>
+              </form>
+            </article>
 
-        <div class="section-head">
-          <h2>Entries</h2>
-        </div>
-        <label class="search-label">
-          Search your notes
-          <input type="search" id="entry-search" autocomplete="off">
-        </label>
-        <p id="search-status" class="hint" aria-live="polite"></p>
-        <div id="undo-bar" class="undo-bar" role="status" aria-live="polite" hidden>
-          <span id="undo-text"></span>
-          <button type="button" class="btn small" id="undo-btn">Undo</button>
-        </div>
-        <div id="entries-list" class="grid two"></div>
+            <article class="card" id="plan">
+              <h3>My safety plan</h3>
+              <p>A private, fillable version of the <a href="/safety.html">Safety Planning</a> page. Fill in what fits and skip the rest. It is encrypted like your notes, and included when you print or save a copy.</p>
+              <details id="plan-details">
+                <summary>Open my plan</summary>
+                <form id="plan-form" class="plan-form">
+                  <div id="plan-fields"></div>
+                  <button type="submit" class="btn primary">Save plan</button>
+                  <p id="plan-status" class="status" aria-live="polite"></p>
+                </form>
+              </details>
+            </article>
 
-        <article class="card" id="change-pin">
-          <h2>Change your PIN</h2>
-          <p>Every note, photo and your safety plan is re-encrypted on this device under the new PIN and saved in one step. If anything goes wrong partway, nothing changes and your current PIN keeps working. Larger vaults take a minute; keep this page open until it says it's done.</p>
-          <form id="change-pin-form">
-            <label>
-              Current PIN
-              <input type="password" name="current_pin" required autocomplete="off">
-            </label>
-            <label>
-              New PIN (12+ characters)
-              <input type="password" name="new_pin" minlength="12" required autocomplete="off" aria-describedby="change-pin-strength">
-            </label>
-            <p id="change-pin-strength" class="pin-strength" aria-live="polite"></p>
-            <label>
-              New PIN again
-              <input type="password" name="new_pin_confirm" minlength="12" required autocomplete="off">
-            </label>
-            <button type="submit" class="btn">Change PIN</button>
-            <p id="change-pin-status" class="status" aria-live="polite"></p>
-          </form>
-          <p class="hint">Write the new PIN down in the same safe place as your recovery codes. Nobody can reset it, including us.</p>
-        </article>
+            <article class="card" id="change-pin">
+              <h3>Change your PIN</h3>
+              <p>Every note, photo and your safety plan is re-encrypted on this device under the new PIN and saved in one step. If anything goes wrong partway, nothing changes and your current PIN keeps working. Larger vaults take a minute; keep this page open until it says it's done.</p>
+              <form id="change-pin-form">
+                <label>
+                  Current PIN
+                  <input type="password" name="current_pin" required autocomplete="off">
+                </label>
+                <label>
+                  New PIN (12+ characters)
+                  <input type="password" name="new_pin" minlength="12" required autocomplete="off" aria-describedby="change-pin-strength">
+                </label>
+                <p id="change-pin-strength" class="pin-strength" aria-live="polite"></p>
+                <label>
+                  New PIN again
+                  <input type="password" name="new_pin_confirm" minlength="12" required autocomplete="off">
+                </label>
+                <button type="submit" class="btn">Change PIN</button>
+                <p id="change-pin-status" class="status" aria-live="polite"></p>
+              </form>
+              <p class="hint">Write the new PIN down in the same safe place as your recovery codes. Nobody can reset it, including us.</p>
+            </article>
+          </div>
+        </section>
       </div>
 
       <section id="export-view" hidden aria-labelledby="export-title">

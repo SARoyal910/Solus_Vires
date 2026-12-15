@@ -99,7 +99,7 @@
     return Object.values(fields).some((v) => String(v || "").trim()) || Object.values(checks).some(Boolean);
   }
 
-  // Input: decrypted data. entries: [{ entry_date, text, created_at, photos }],
+  // Input: decrypted data. entries: [{ entry_date, text, title?, date_approx?, created_at, photos }],
   // photos: [{ name, type, width, height, taken, size, created_at, url }].
   // Output: a plain description of the document, oldest entry first.
   // Attestations (P3-H1): the server's signed "this ciphertext existed at this
@@ -140,8 +140,10 @@
       entries: sorted.map((e, i) => ({
         number: i + 1,
         id: e.id,
-        date: longDate(e.entry_date),
+        date: e.date_approx && e.entry_date ? `Around ${longDate(e.entry_date)}` : longDate(e.entry_date),
         isoDate: e.entry_date || "",
+        approx: !!e.date_approx,
+        title: e.title || "",
         saved: localStamp(e.created_at),
         text: e.text || "",
         attested: forItem("entry", e.id),
@@ -215,7 +217,9 @@
     out.push("ENTRIES (oldest first)", "----------------------");
     if (!model.entries.length) out.push("No entries.");
     for (const e of model.entries) {
-      out.push("", `${e.number}. ${e.date}${e.isoDate ? ` (${e.isoDate})` : ""}`, `   Saved: ${e.saved}`);
+      out.push("", `${e.number}. ${e.date}${e.isoDate ? ` (${e.isoDate}${e.approx ? ", approximate" : ""})` : ""}`);
+      if (e.title) out.push(`   Title: ${e.title}`);
+      out.push(`   Saved: ${e.saved}`);
       if (e.attested) out.push(`   ${attestLine(e.attested)}`);
       out.push("");
       out.push(...e.text.split("\n").map((l) => `   ${l}`));
@@ -290,8 +294,8 @@
     if (!model.entries.length) s.append(el("p", null, "No entries."));
     for (const e of model.entries) {
       const art = el("article", "export-entry");
-      art.append(el("h3", null, `${e.number}. ${e.date}`));
-      art.append(el("p", "export-meta", `Date given: ${e.isoDate || "none"} · Saved: ${e.saved}`));
+      art.append(el("h3", null, `${e.number}. ${e.date}${e.title ? `: ${e.title}` : ""}`));
+      art.append(el("p", "export-meta", `Date given: ${e.isoDate || "none"}${e.approx ? " (approximate)" : ""} · Saved: ${e.saved}`));
       if (e.attested) art.append(el("p", "export-meta export-attest", attestLine(e.attested)));
       art.append(el("p", "export-text", e.text));
       for (const p of e.photos) {

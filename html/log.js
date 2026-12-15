@@ -35,14 +35,21 @@
   const state = {
     profile: null,
     plan: null,
-    entries: [], // { id, created_at, entry_date, text, unreadable }
+    // plain is the decrypted object exactly as stored, so the verification
+    // file can compare it byte for byte with what verify.html decrypts.
+    entries: [], // { id, created_at, entry_date, text, title, date_approx, plain, unreadable }
     photos: new Map(), // id -> { id, entry_id, created_at, size, meta, bytes, url }
   };
+
+  // Bumped by every lock. A load that started before a lock checks it and
+  // drops its results instead of drawing decrypted data behind the PIN screen.
+  let vaultGeneration = 0;
 
   // Locking forgets the key and wipes every decrypted thing from the page,
   // so nothing readable is left in the DOM behind the PIN screen.
   function lockNow() {
     flushPendingDeletes(true);
+    vaultGeneration++;
     cryptoKey = null;
     pendingConfirmPin = null;
     if (autoLockTimer) clearTimeout(autoLockTimer);
@@ -53,9 +60,13 @@
     state.photos = new Map();
     closeExport();
     document.getElementById("entries-list").textContent = "";
+    document.getElementById("vault-summary").textContent = "";
+    setEntriesState(null);
     document.getElementById("profile-form").reset();
     document.getElementById("plan-form").reset();
     document.getElementById("entry-form").reset();
+    clearTray();
+    closeComposer();
     document.getElementById("plan-details").open = false;
     document.getElementById("entry-search").value = "";
     document.getElementById("search-status").textContent = "";
@@ -73,11 +84,21 @@
     if (!empty) firstSaveAck.checked = false;
   }
 
+  // The warning sits in the composer, just above "Save privately". When the
+  // profile or plan form trips it, it moves next to that form's button, so
+  // the box to tick is always beside the button just pressed.
+  const firstSaveWarningHome = firstSaveWarning.nextElementSibling;
+  function homeFirstSaveWarning() {
+    firstSaveWarningHome.before(firstSaveWarning);
+  }
+
   // Returns false (and says why) when this would be the first save and the
   // PIN warning hasn't been acknowledged yet.
   function readyForFirstSave(status) {
     if (!vaultEmpty || firstSaveAck.checked) return true;
-    status.textContent = "Before saving, tick the box above to confirm you've written your PIN down.";
+    if (status.id === "entry-status") homeFirstSaveWarning();
+    else status.before(firstSaveWarning);
+    status.textContent = "Before saving, tick the box just above to confirm you've written your PIN down.";
     firstSaveWarning.scrollIntoView({ block: "center" });
     firstSaveAck.focus();
     return false;
@@ -119,6 +140,19 @@
     return res;
   }
 
+  // For loads: a failed response throws, so the caller can say so. Parsing an
+  // error page as if it were data is what left the list silently empty.
+  async function getJSON(path) {
+    const res = await api(path);
+    if (!res.ok) throw new Error(`load failed: ${res.status}`);
+    return res.json();
+  }
+
+  class StaleLoad extends Error {}
+  function assertCurrent(gen) {
+    if (gen !== vaultGeneration) throw new StaleLoad();
+  }
+
   // ---------- Loading and showing decrypted data ----------
 
   async function tryDecrypt(blob) {
@@ -129,11 +163,13 @@
     }
   }
 
-  async function loadProfile() {
-    const profile = await (await api("/api/evidence/case-profile")).json();
+  async function loadProfile(gen) {
+    const profile = await getJSON("/api/evidence/case-profile");
+    assertCurrent(gen);
     if (!profile) return;
     setVaultEmpty(false);
     const data = await tryDecrypt(profile);
+    assertCurrent(gen);
     if (!data) return; // can't happen past the key-check; leave fields blank
     state.profile = data;
     const form = document.getElementById("profile-form");
@@ -196,12 +232,13 @@
     }
   }
 
-  async function loadPlan() {
-    const res = await api("/api/evidence/safety-plan");
-    const plan = res.ok ? await res.json() : null;
+  async function loadPlan(gen) {
+    const plan = await getJSON("/api/evidence/safety-plan");
+    assertCurrent(gen);
     if (!plan) return;
     setVaultEmpty(false);
     const data = await tryDecrypt(plan);
+    assertCurrent(gen);
     if (!data) return;
     state.plan = data;
     fillPlanForm(data);
@@ -217,7 +254,8 @@
     return `"${name}" couldn't be opened here. If it's an iPhone HEIC photo, try a screenshot of it, or share it as a JPEG.`;
   }
 
-  // Cleans every file first, so a bad one stops the save before anything is written.
+  // Cleans every file first, so a bad one stops the save before anything is
+  // written. The error carries the bad file, so the tray can drop just that one.
   async function cleanAll(files, status) {
     const cleaned = [];
     for (let i = 0; i < files.length; i++) {
@@ -225,7 +263,7 @@
       try {
         cleaned.push({ file: files[i], ...(await ImageClean.cleanImage(files[i])) });
       } catch (e) {
-        throw new Error(photoError(e, files[i].name));
+        throw Object.assign(new Error(photoError(e, files[i].name)), { file: files[i] });
       }
     }
     return cleaned;
@@ -253,12 +291,13 @@
     return failed;
   }
 
-  async function loadPhotoList() {
-    const res = await api("/api/evidence/attachments");
-    if (!res.ok) return;
-    for (const info of await res.json()) {
+  // Returns a fresh id -> photo map; the caller decides whether to keep it.
+  async function loadPhotoList(gen) {
+    const photos = new Map();
+    for (const info of await getJSON("/api/evidence/attachments")) {
       const meta = await tryDecrypt({ ciphertext: info.meta_ciphertext, iv: info.meta_iv });
-      state.photos.set(info.id, {
+      assertCurrent(gen);
+      photos.set(info.id, {
         id: info.id,
         entry_id: info.entry_id,
         iv: info.iv,
@@ -270,6 +309,7 @@
         url: "",
       });
     }
+    return photos;
   }
 
   // Downloads and decrypts one photo's image (once).
@@ -294,16 +334,40 @@
 
   // ---------- Entries ----------
 
-  async function loadEntries() {
-    const raw = await (await api("/api/evidence/entries")).json();
+  async function loadEntries(gen) {
+    const raw = await getJSON("/api/evidence/entries");
+    assertCurrent(gen);
     if (raw.length) setVaultEmpty(false);
     const entries = [];
     for (const entry of raw) {
       const data = await tryDecrypt(entry);
-      entries.push({ id: entry.id, created_at: entry.created_at, entry_date: data ? data.entry_date : "", text: data ? data.text : "", unreadable: !data });
+      assertCurrent(gen);
+      entries.push({
+        id: entry.id,
+        created_at: entry.created_at,
+        entry_date: data ? data.entry_date || "" : "",
+        text: data ? data.text || "" : "",
+        title: data ? data.title || "" : "",
+        date_approx: !!(data && data.date_approx),
+        plain: data,
+        unreadable: !data,
+      });
     }
-    state.entries = entries;
+    state.entries = entries.sort(compareEntries);
     renderEntries();
+  }
+
+  // Order for the journal list: newest incident first; on the same day, most
+  // recently saved first; entries with no date (including any that can't be
+  // decrypted) after all dated ones. date_approx is deliberately ignored, so
+  // "Around December 14" sits with December 14.
+  function compareEntries(a, b) {
+    if (!a.entry_date !== !b.entry_date) return a.entry_date ? -1 : 1;
+    const byDay = b.entry_date.localeCompare(a.entry_date);
+    if (byDay) return byDay;
+    // Parsed rather than compared as text: Python's isoformat drops the
+    // fraction when it is zero, so string order isn't reliable. NaN counts as 0.
+    return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
   }
 
   function photosFor(entryId) {
@@ -362,64 +426,150 @@
     card.append(row);
   }
 
+  function entryHeading(entry) {
+    if (entry.unreadable) return "Unable to decrypt";
+    if (!entry.entry_date) return "Undated";
+    const day = NotesExport.longDate(entry.entry_date);
+    return entry.date_approx ? `Around ${day}` : day;
+  }
+
+  // One entry: closed, only the date and title show. Everything else (the
+  // text, photos, buttons) is inside and appears only when it is opened.
+  function buildEntryCard(entry) {
+    const card = document.createElement("details");
+    card.className = "entry-card";
+    card.dataset.id = entry.id;
+
+    const summary = document.createElement("summary");
+    summary.className = "entry-summary";
+    const date = document.createElement("span");
+    date.className = "entry-date";
+    date.textContent = entryHeading(entry);
+    const title = document.createElement("span");
+    title.className = entry.title ? "entry-title" : "entry-title untitled";
+    title.textContent = entry.unreadable ? "Locked with a different PIN" : entry.title || "No title";
+    summary.append(date, title);
+    card.append(summary);
+
+    const body = document.createElement("div");
+    body.className = "entry-body";
+    const text = document.createElement("p");
+    text.className = "entry-text";
+    text.textContent = entry.unreadable ? "This entry could not be read with the current PIN." : entry.text;
+    body.append(text);
+    for (const photo of photosFor(entry.id)) renderPhoto(photo, body);
+
+    const actions = document.createElement("div");
+    actions.className = "photo-actions";
+    if (!entry.unreadable) {
+      const pick = document.createElement("label");
+      pick.className = "btn small file-pick";
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.multiple = true;
+      input.className = "visually-hidden";
+      pick.append("Add photos", input);
+      input.addEventListener("change", async () => {
+        const status = body.querySelector(".status") || body.appendChild(Object.assign(document.createElement("p"), { className: "status" }));
+        const files = [...input.files];
+        input.value = "";
+        if (!files.length) return;
+        try {
+          const cleaned = await cleanAll(files, status);
+          const failed = await uploadPhotos(entry.id, cleaned, status);
+          await reloadPhotos();
+          const fresh = document.querySelector(`.entry-card[data-id="${entry.id}"]`);
+          if (fresh) {
+            fresh.open = true;
+            const note = document.createElement("p");
+            note.className = "status";
+            note.textContent = failed ? `${failed} photo(s) couldn't be saved. Try again.` : "Photos added.";
+            fresh.querySelector(".entry-body").append(note);
+          }
+        } catch (e) {
+          status.textContent = e.message;
+        }
+      });
+      actions.append(pick);
+    }
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "btn danger small";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => queueDelete(entry, card));
+    actions.append(del);
+    body.append(actions);
+    card.append(body);
+    return card;
+  }
+
+  // Redraws the list, keeping open whichever entries were open.
   function renderEntries() {
     const list = document.getElementById("entries-list");
+    const open = new Set([...list.querySelectorAll(".entry-card[open]")].map((c) => c.dataset.id));
     list.textContent = "";
     for (const entry of state.entries) {
-      const card = document.createElement("article");
-      card.className = "card entry-card";
-      card.dataset.id = entry.id;
-      const title = document.createElement("h3");
-      title.textContent = entry.unreadable ? "Unable to decrypt" : entry.entry_date ? NotesExport.longDate(entry.entry_date) : "Undated";
-      const body = document.createElement("p");
-      body.className = "entry-text";
-      body.textContent = entry.unreadable ? "This entry could not be read with the current PIN." : entry.text;
-      card.append(title, body);
-      for (const photo of photosFor(entry.id)) renderPhoto(photo, card);
-
-      const actions = document.createElement("div");
-      actions.className = "photo-actions";
-      if (!entry.unreadable) {
-        const pick = document.createElement("label");
-        pick.className = "btn small file-pick";
-        const input = document.createElement("input");
-        input.type = "file";
-        input.accept = "image/*";
-        input.multiple = true;
-        input.className = "visually-hidden";
-        pick.append("Add photos", input);
-        input.addEventListener("change", async () => {
-          const status = card.querySelector(".status") || card.appendChild(Object.assign(document.createElement("p"), { className: "status" }));
-          const files = [...input.files];
-          input.value = "";
-          if (!files.length) return;
-          try {
-            const cleaned = await cleanAll(files, status);
-            const failed = await uploadPhotos(entry.id, cleaned, status);
-            await reloadPhotos();
-            const fresh = document.querySelector(`.entry-card[data-id="${entry.id}"]`);
-            if (fresh) {
-              const note = document.createElement("p");
-              note.className = "status";
-              note.textContent = failed ? `${failed} photo(s) couldn't be saved. Try again.` : "Photos added.";
-              fresh.append(note);
-            }
-          } catch (e) {
-            status.textContent = e.message;
-          }
-        });
-        actions.append(pick);
+      const card = buildEntryCard(entry);
+      if (open.has(entry.id)) card.open = true;
+      if (pendingDeletes.has(entry.id)) {
+        card.hidden = true;
+        pendingDeletes.get(entry.id).card = card;
       }
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "btn danger small";
-      del.textContent = "Delete";
-      del.addEventListener("click", () => queueDelete(entry, card));
-      actions.append(del);
-      card.append(actions);
       list.append(card);
     }
     applySearch();
+    renderSummary();
+  }
+
+  // ---------- Summary line and list states ----------
+
+  function plural(n, one, many) {
+    return `${n} ${n === 1 ? one : many}`;
+  }
+
+  function shortDay(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    const opts = { month: "short", day: "numeric" };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+    return d.toLocaleDateString("en-US", opts);
+  }
+
+  // "3 entries · 5 photos · last added Dec 14". Entries waiting out their
+  // undo window aren't counted; the empty state shows when none are left.
+  function renderSummary() {
+    const shown = state.entries.filter((e) => !pendingDeletes.has(e.id));
+    const summary = document.getElementById("vault-summary");
+    if (!shown.length) {
+      summary.textContent = "";
+      setEntriesState("empty");
+      return;
+    }
+    setEntriesState(null);
+    const ids = new Set(shown.map((e) => e.id));
+    const photos = [...state.photos.values()].filter((p) => ids.has(p.entry_id)).length;
+    const latest = shown.reduce((max, e) => (String(e.created_at) > String(max) ? e.created_at : max), "");
+    const parts = [plural(shown.length, "entry", "entries")];
+    if (photos) parts.push(plural(photos, "photo", "photos"));
+    const day = shortDay(latest);
+    if (day) parts.push(`last added ${day}`);
+    summary.textContent = parts.join(" · ");
+  }
+
+  // null hides the box; "loading", "empty" and "error" each say what's going on.
+  function setEntriesState(kind) {
+    const box = document.getElementById("entries-state");
+    const text = document.getElementById("entries-state-text");
+    box.hidden = !kind;
+    box.dataset.state = kind || "";
+    document.getElementById("entries-retry-btn").hidden = kind !== "error";
+    document.getElementById("entries-first-btn").hidden = kind !== "empty";
+    text.textContent = {
+      loading: "Unlocking your entries…",
+      empty: "No entries yet. Anything you save appears here, newest first, and only you can read it.",
+      error: "Your entries didn't load. They're still saved; this page couldn't reach them just now.",
+    }[kind] || "";
   }
 
   // ---------- Delete with undo (P3-J3) ----------
@@ -460,6 +610,7 @@
     state.entries = state.entries.filter((e) => e.id !== id);
     pending.card.remove();
     updateUndoBar();
+    renderSummary();
   }
 
   function queueDelete(entry, card) {
@@ -468,6 +619,7 @@
     const timer = setTimeout(() => sendDelete(entry.id), UNDO_SECONDS * 1000);
     pendingDeletes.set(entry.id, { card, deadline, timer });
     updateUndoBar();
+    renderSummary();
   }
 
   function undoDeletes() {
@@ -478,6 +630,7 @@
     }
     updateUndoBar();
     applySearch();
+    renderSummary();
   }
 
   function flushPendingDeletes(keepalive = false) {
@@ -489,9 +642,9 @@
   window.addEventListener("pagehide", () => flushPendingDeletes(true));
 
   async function reloadPhotos() {
+    const gen = vaultGeneration;
     const keep = state.photos;
-    state.photos = new Map();
-    await loadPhotoList();
+    state.photos = await loadPhotoList(gen);
     for (const [id, p] of state.photos) {
       const old = keep.get(id);
       if (old && old.url) Object.assign(p, { bytes: old.bytes, url: old.url });
@@ -509,10 +662,11 @@
     for (const card of document.querySelectorAll("#entries-list .entry-card")) {
       const entry = state.entries.find((e) => e.id === card.dataset.id);
       const haystack = entry
-        ? [entry.text, entry.entry_date, NotesExport.longDate(entry.entry_date), ...photosFor(entry.id).map((p) => p.meta.name)].join(" ").toLowerCase()
+        ? [entry.title, entry.text, entry.entry_date, NotesExport.longDate(entry.entry_date), ...photosFor(entry.id).map((p) => p.meta.name)].join(" ").toLowerCase()
         : "";
       const match = !query || haystack.includes(query);
-      card.hidden = !match;
+      // An entry waiting out its undo window stays hidden whatever the search.
+      card.hidden = !match || pendingDeletes.has(card.dataset.id);
       if (match) shown++;
     }
     status.textContent = query ? `Showing ${shown} of ${state.entries.length} entries.` : "";
@@ -524,11 +678,29 @@
     document.getElementById("short-pin-notice").hidden = pinLength >= EvidenceCrypto.PIN_MIN_LENGTH;
     showView("unlocked");
     scheduleAutoLock();
-    await loadProfile();
-    await loadPlan();
-    await loadPhotoList();
-    await loadEntries();
+    await loadVault();
   }
+
+  // Never throws. A failure shows the error state with a retry button; the
+  // key stays in place, so retrying doesn't need the PIN again.
+  async function loadVault() {
+    const gen = vaultGeneration;
+    setEntriesState("loading");
+    document.getElementById("entries-list").textContent = "";
+    try {
+      await loadProfile(gen);
+      await loadPlan(gen);
+      const photos = await loadPhotoList(gen);
+      assertCurrent(gen);
+      state.photos = photos;
+      await loadEntries(gen);
+    } catch (e) {
+      if (e instanceof StaleLoad || (e && e.message === "not authenticated")) return;
+      setEntriesState("error");
+    }
+  }
+
+  document.getElementById("entries-retry-btn").addEventListener("click", loadVault);
 
   // ---------- Export: print / PDF / text (P2-E3) ----------
   // Photos are downloaded (still encrypted) and decrypted first. After that,
@@ -909,40 +1081,224 @@
     }
   });
 
-  document.getElementById("entry-form").addEventListener("submit", async (event) => {
+  // ---------- Composer: write → when → photos → save privately ----------
+
+  const composer = document.getElementById("composer");
+  const entryForm = document.getElementById("entry-form");
+  const newEntryBtn = document.getElementById("new-entry-btn");
+  const entryStatus = document.getElementById("entry-status");
+
+  // Today in this device's time zone (toISOString alone would give the UTC
+  // day, which is tomorrow for someone writing late in the evening in the US).
+  function localToday() {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
+  }
+
+  function resetComposer() {
+    entryForm.reset();
+    entryForm.entry_date.value = localToday();
+    clearTray();
+  }
+
+  function openComposer() {
+    if (composer.hidden) {
+      if (!entryForm.text.value && !trayFiles.length) resetComposer();
+      homeFirstSaveWarning();
+      composer.hidden = false;
+      newEntryBtn.setAttribute("aria-expanded", "true");
+    }
+    entryStatus.textContent = "";
+    composer.scrollIntoView({ block: "start" });
+    entryForm.text.focus({ preventScroll: true });
+  }
+
+  // Closing keeps a half-written draft (until the page locks) so an
+  // accidental close doesn't lose it.
+  function closeComposer() {
+    composer.hidden = true;
+    newEntryBtn.setAttribute("aria-expanded", "false");
+  }
+
+  newEntryBtn.addEventListener("click", () => (composer.hidden ? openComposer() : closeComposer()));
+  document.getElementById("entries-first-btn").addEventListener("click", openComposer);
+  document.getElementById("composer-cancel-btn").addEventListener("click", () => {
+    closeComposer();
+    newEntryBtn.focus();
+  });
+
+  // ---------- Photo tray ----------
+  // Each pick adds to the tray instead of replacing the last one (a file
+  // input on its own forgets the previous choice). Previews are off until
+  // asked for, and their object URLs are revoked when hidden or cleared.
+
+  const MAX_TRAY_PHOTOS = 20;
+  let trayFiles = []; // [{ file, url }]
+  let trayPreviews = false;
+  const trayInput = entryForm.photos;
+  const trayPreviewsBtn = document.getElementById("tray-previews-btn");
+
+  function fileKey(f) {
+    return `${f.name}|${f.size}|${f.lastModified}`;
+  }
+
+  function addToTray(files) {
+    const have = new Set(trayFiles.map((t) => fileKey(t.file)));
+    let skipped = 0;
+    for (const file of files) {
+      if (have.has(fileKey(file))) continue;
+      if (trayFiles.length >= MAX_TRAY_PHOTOS) {
+        skipped++;
+        continue;
+      }
+      trayFiles.push({ file, url: "" });
+      have.add(fileKey(file));
+    }
+    renderTray(skipped ? `Up to ${MAX_TRAY_PHOTOS} photos per save; ${plural(skipped, "photo was", "photos were")} left out. Save this entry, then add more to it.` : "");
+  }
+
+  function removeFromTray(file) {
+    const item = trayFiles.find((t) => t.file === file);
+    if (item && item.url) URL.revokeObjectURL(item.url);
+    trayFiles = trayFiles.filter((t) => t.file !== file);
+  }
+
+  function revokeTrayPreviews() {
+    for (const t of trayFiles) {
+      if (t.url) URL.revokeObjectURL(t.url);
+      t.url = "";
+    }
+  }
+
+  function clearTray() {
+    revokeTrayPreviews();
+    trayFiles = [];
+    trayPreviews = false;
+    renderTray("");
+  }
+
+  function renderTray(message) {
+    const list = document.getElementById("photo-tray");
+    list.textContent = "";
+    for (const t of trayFiles) {
+      const li = document.createElement("li");
+      li.className = "tray-item";
+      if (trayPreviews) {
+        if (!t.url) t.url = URL.createObjectURL(t.file);
+        const img = document.createElement("img");
+        img.className = "tray-thumb";
+        img.src = t.url;
+        img.alt = "";
+        li.append(img);
+      }
+      const label = document.createElement("span");
+      label.className = "tray-name";
+      label.textContent = `${t.file.name || "photo"} · ${NotesExport.formatSize(t.file.size)}`;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn small";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${t.file.name || "photo"}`);
+      remove.addEventListener("click", () => {
+        removeFromTray(t.file);
+        renderTray(`Removed ${t.file.name || "photo"}.`);
+        (list.querySelector("button") || trayInput.closest("label")).focus();
+      });
+      li.append(label, remove);
+      list.append(li);
+    }
+    trayPreviewsBtn.hidden = !trayFiles.length;
+    trayPreviewsBtn.textContent = trayPreviews ? "Hide previews" : "Show previews";
+    trayPreviewsBtn.setAttribute("aria-pressed", String(trayPreviews));
+    const count = trayFiles.length ? `${plural(trayFiles.length, "photo", "photos")} ready to save.` : "";
+    document.getElementById("tray-status").textContent = [message, count].filter(Boolean).join(" ");
+  }
+
+  trayInput.addEventListener("change", () => {
+    const files = [...trayInput.files];
+    trayInput.value = "";
+    if (files.length) addToTray(files);
+  });
+
+  trayPreviewsBtn.addEventListener("click", () => {
+    trayPreviews = !trayPreviews;
+    if (!trayPreviews) revokeTrayPreviews();
+    renderTray("");
+  });
+
+  // ---------- Save privately ----------
+
+  // Only fields that are set go into the note, so a note without a title or
+  // approximate date encrypts exactly as notes always have.
+  function readEntryForm() {
+    const note = { entry_date: entryForm.entry_date.value, text: entryForm.text.value };
+    const title = entryForm.title.value.trim();
+    if (title) note.title = title;
+    if (entryForm.date_approx.checked) note.date_approx = true;
+    return note;
+  }
+
+  function showSavedEntry(id) {
+    const card = document.querySelector(`#entries-list .entry-card[data-id="${id}"]`);
+    if (!card) return;
+    for (const other of document.querySelectorAll("#entries-list .entry-card[open]")) other.open = false;
+    card.hidden = false;
+    card.open = true;
+    card.scrollIntoView({ block: "center" });
+    card.querySelector("summary").focus({ preventScroll: true });
+  }
+
+  entryForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const status = document.getElementById("entry-status");
-    const form = event.target;
+    const status = entryStatus;
     if (!readyForFirstSave(status)) return;
-    const submit = form.querySelector("button[type=submit]");
+    const submit = entryForm.querySelector("button[type=submit]");
     submit.disabled = true;
     try {
       let cleaned = [];
       try {
-        cleaned = await cleanAll([...form.photos.files], status);
+        cleaned = await cleanAll(trayFiles.map((t) => t.file), status);
       } catch (e) {
-        status.textContent = e.message + " Nothing was saved.";
+        if (e.file) {
+          removeFromTray(e.file);
+          renderTray("");
+          status.textContent = `${e.message} It was taken off the list. Nothing was saved yet; press Save privately again to save the rest.`;
+        } else {
+          status.textContent = `${e.message} Nothing was saved.`;
+        }
         return;
       }
       status.textContent = "Saving…";
-      const blob = await EvidenceCrypto.encryptJSON(cryptoKey, { entry_date: form.entry_date.value, text: form.text.value });
       let entryId;
       try {
+        const blob = await EvidenceCrypto.encryptJSON(cryptoKey, readEntryForm());
         const res = await api("/api/evidence/entries", { method: "POST", body: JSON.stringify(blob) });
         if (!res.ok) throw new Error("not saved");
         entryId = (await res.json()).id;
       } catch (e) {
-        status.textContent = "Unable to add this entry right now.";
+        if (e && e.message === "not authenticated") return;
+        status.textContent = "Unable to save this entry right now. Nothing was saved, and what you wrote is still here.";
         return;
       }
       setVaultEmpty(false);
       const failed = cleaned.length ? await uploadPhotos(entryId, cleaned, status) : 0;
-      form.reset();
-      await reloadPhotos();
-      await loadEntries();
+      resetComposer();
+      closeComposer();
+      try {
+        await reloadPhotos();
+        await loadEntries(vaultGeneration);
+      } catch (e) {
+        if (e instanceof StaleLoad) return;
+        setEntriesState("error");
+      }
+      showSavedEntry(entryId);
+      const with_ = cleaned.length - failed ? ` with ${plural(cleaned.length - failed, "photo", "photos")}` : "";
       status.textContent = failed
-        ? `Entry added, but ${failed} photo${failed === 1 ? "" : "s"} couldn't be saved. You can add ${failed === 1 ? "it" : "them"} to the entry below.`
-        : cleaned.length ? `Added, with ${cleaned.length} photo${cleaned.length === 1 ? "" : "s"}.` : "Added.";
+        ? `Saved${with_}, but ${plural(failed, "photo", "photos")} couldn't be saved. Open the entry and use Add photos to try again. Only you can read this.`
+        : `Saved${with_}. Only you can read this.`;
+    } catch (e) {
+      status.textContent = "Something went wrong while saving. Check your entries below before trying again.";
     } finally {
       submit.disabled = false;
     }
@@ -972,7 +1328,7 @@
       for (const e of rawEntries) {
         const shown = state.entries.find((x) => x.id === e.id);
         items.push({ kind: "entry", id: e.id, ciphertext: e.ciphertext, iv: e.iv,
-          plaintext: shown && !shown.unreadable ? { entry_date: shown.entry_date, text: shown.text } : null,
+          plaintext: shown && !shown.unreadable ? shown.plain : null,
           attestations: rowsFor("entry", e.id) });
       }
       for (const p of rawPhotos) {

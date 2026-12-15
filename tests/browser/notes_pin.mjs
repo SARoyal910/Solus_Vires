@@ -72,7 +72,9 @@ const keyCheck = (page) => page.evaluate(async () => (await (await fetch("/api/e
   check("key-check stored at setup", !!(await keyCheck(page)));
 
   // P2-A10: the no-recovery warning comes back before the first save.
-  check("empty vault shows the no-recovery warning again", await visible(page, "first-save-warning"));
+  check("empty vault offers a first entry", await waitFor(page, () => visible(page, "entries-first-btn")));
+  await page.evaluate(() => document.getElementById("entries-first-btn").click());
+  check("empty vault shows the no-recovery warning in the composer", await visible(page, "first-save-warning"));
   await page.evaluate(() => { const f = document.getElementById("entry-form"); f.entry_date.value = "2026-09-30"; f.text.value = "first note"; f.requestSubmit(); });
   await waitFor(page, async () => (await statusText(page, "entry-status")) !== "");
   const savedBeforeAck = await page.evaluate(async () => (await (await fetch("/api/evidence/entries")).json()).length);

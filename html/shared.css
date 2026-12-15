@@ -1494,6 +1494,260 @@ html.theme-plain .reveal-ready .section-head {
   border-radius: var(--radius-sm);
 }
 
+/* ---------- Notes journal: composer, photo tray, entry list ---------- */
+
+.journal-actions {
+  margin-top: 0;
+}
+
+.composer,
+.entry-card {
+  scroll-margin-top: 5.5rem;
+}
+
+.composer {
+  margin: 1.5rem 0 0;
+  padding: clamp(1.1rem, 3vw, 1.75rem);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.composer h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.composer-form {
+  gap: 1.25rem;
+}
+
+.composer-step {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0 0 1.25rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.composer-step legend {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.02rem;
+}
+
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 1.5px solid var(--primary);
+  border-radius: 50%;
+  color: var(--primary-strong);
+  font-size: 0.85rem;
+}
+
+.optional {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.composer .progress-check {
+  margin-top: 0;
+}
+
+.tray-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.photo-tray {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-tray:empty {
+  display: none;
+}
+
+.tray-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.tray-thumb {
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+
+.tray-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.journal {
+  margin-top: 1rem;
+}
+
+.journal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.journal-head h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 1.8rem);
+}
+
+.entries-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0;
+  padding: 1.1rem 1.2rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+.entries-state p {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.entries-state[data-state="error"] {
+  border-style: solid;
+  border-color: var(--danger);
+  color: var(--ink);
+}
+
+.entries-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.entries-list:empty {
+  display: none;
+}
+
+.entry-card + .entry-card {
+  border-top: 1px solid var(--line);
+}
+
+.entry-summary {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem 3rem 1rem 1.2rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.entry-summary::-webkit-details-marker {
+  display: none;
+}
+
+.entry-summary::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 1.3rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 0.2s var(--ease);
+}
+
+.entry-card[open] > .entry-summary::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
+
+.entry-summary:hover {
+  background: var(--primary-soft);
+}
+
+.entry-summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.entry-date {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.entry-title {
+  color: var(--ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.entry-title.untitled {
+  color: var(--muted);
+  font-weight: 600;
+  font-style: italic;
+}
+
+.entry-body {
+  padding: 0 1.2rem 1.1rem;
+}
+
+.entry-body .entry-text {
+  margin-top: 0;
+  color: var(--ink);
+}
+
+.more-tools {
+  margin-top: 3rem;
+}
+
+.more-tools h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.2rem, 2.5vw, 1.45rem);
+}
+
+.more-tools-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+}
+
+.more-tools-grid .card {
+  min-height: 0;
+}
+
+.more-tools-grid .card:hover {
+  transform: none;
+}
+
 .export-doc {
   margin-top: 1.5rem;
   padding: clamp(1rem, 4vw, 2.5rem);

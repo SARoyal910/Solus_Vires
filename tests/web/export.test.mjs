@@ -87,3 +87,22 @@ test("note text is never turned into markup", () => {
   assert.match(box.textContent, /<img src=https:\/\/evil\.example\/x>/);
   assert.deepEqual(calls.filter((c) => c.startsWith("img-src")), []);
 });
+
+test("a title and an approximate date are carried into both copies; notes without them are unchanged", () => {
+  const model = X.buildModel({ entries: [
+    { entry_date: "2026-12-14", text: "Took the phone.", title: "Monday evening", date_approx: true, created_at: "2026-12-15T09:00:00Z" },
+    { entry_date: "2026-12-01", text: "Older note.", created_at: "2026-12-01T09:00:00Z" },
+  ] });
+  const [plain, titled] = model.entries;
+  assert.equal(titled.date, "Around December 14, 2026");
+  assert.equal(titled.title, "Monday evening");
+  assert.equal(plain.date, "December 1, 2026");
+  assert.equal(plain.title, "");
+  const text = X.toText(model);
+  assert.match(text, /2\. Around December 14, 2026 \(2026-12-14, approximate\)\n {3}Title: Monday evening/);
+  assert.match(text, /1\. December 1, 2026 \(2026-12-01\)\n {3}Saved:/);
+  const box = new Node("div");
+  X.renderInto(box, model, fakeDoc);
+  assert.match(box.textContent, /Around December 14, 2026: Monday evening/);
+  assert.match(box.textContent, /2026-12-14 \(approximate\)/);
+});

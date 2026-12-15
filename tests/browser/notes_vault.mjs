@@ -76,7 +76,7 @@ check("plan reaches the server only as ciphertext", !!storedPlan && !JSON.string
 async function addEntry(date, body, files = []) {
   if (files.length) await (await page.$("#entry-form input[name=photos]")).uploadFile(...files);
   await page.evaluate((d, t) => { const f = document.getElementById("entry-form"); f.entry_date.value = d; f.text.value = t; f.requestSubmit(); }, date, body);
-  await waitFor(async () => /^Added|Entry added|Nothing was saved|Unable/.test(await text("#entry-status")), 40000);
+  await waitFor(async () => /^Saved|Nothing was saved|Unable|Something went wrong/.test(await text("#entry-status")), 40000);
   return text("#entry-status");
 }
 await addEntry("2026-09-20", "They took the car keys again.");
