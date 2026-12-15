@@ -12,6 +12,10 @@
   };
 
   let cryptoKey = null;
+  // The salt cryptoKey was derived with. Sent with every request so the
+  // server can refuse a write made under a PIN that has since been changed
+  // (backend/app/core/vault_key.py). Not secret: GET /api/evidence/salt returns it.
+  let vaultSalt = null;
   let autoLockTimer = null;
   // True until anything (profile, entry, plan) has been saved. While it is,
   // the no-recovery warning shows again and the first save waits for a tick
@@ -51,6 +55,8 @@
     flushPendingDeletes(true);
     vaultGeneration++;
     cryptoKey = null;
+    vaultSalt = null;
+    entryTextSaved = false;
     pendingConfirmPin = null;
     if (autoLockTimer) clearTimeout(autoLockTimer);
     for (const photo of state.photos.values()) if (photo.url) URL.revokeObjectURL(photo.url);
@@ -127,17 +133,92 @@
     if (document.hidden && cryptoKey && Date.now() > pickingFilesUntil && !rekeyInProgress) lockNow();
   });
 
-  async function api(path, options = {}) {
+  class PinChanged extends Error {}
+
+  // options.vaultSalt overrides the unlocked salt, for the one write made
+  // while unlocking (the key-check backfill), before vaultSalt is set.
+  async function api(path, { vaultSalt: saltOverride, ...options } = {}) {
+    const salt = saltOverride || vaultSalt;
     const res = await fetch(path, {
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
       ...options,
+      headers: { "Content-Type": "application/json", ...(salt ? { "X-Vault-Salt": salt } : {}) },
     });
     if (res.status === 401) {
       showView("signedOut");
       throw new Error("not authenticated");
     }
+    if (res.status === 409 || res.status === 428) {
+      const body = await res.clone().json().catch(() => null);
+      const code = body && body.detail && body.detail.code;
+      if (code === "pin_changed" || code === "vault_key_missing") {
+        pinChangedElsewhere();
+        throw new PinChanged("pin changed");
+      }
+    }
     return res;
+  }
+
+  // ---------- PIN changed on another device ----------
+  // A save was refused because the PIN changed since this page unlocked. The
+  // page locks like any other lock, with one exception the owner approved:
+  // an entry being written is held in this page's memory (never in storage,
+  // never in the page) for one re-unlock, so it doesn't have to be retyped.
+  // It is dropped after DRAFT_HOLD_MS, or when the page is left or closed.
+
+  const DRAFT_HOLD_MS = 10 * 60 * 1000;
+  const PIN_CHANGED_MESSAGE = "Your notes PIN was changed on another device. Unlock with the new PIN.";
+  let heldDraft = null; // { text, title, entry_date, date_approx, files, timer }
+  let entryTextSaved = false;
+
+  function dropHeldDraft() {
+    if (!heldDraft) return;
+    clearTimeout(heldDraft.timer);
+    heldDraft = null;
+  }
+
+  function holdDraft() {
+    dropHeldDraft();
+    if (entryTextSaved) return;
+    const f = document.getElementById("entry-form");
+    const files = trayFiles.map((t) => t.file);
+    if (!f.text.value.trim() && !f.title.value.trim() && !files.length) return;
+    heldDraft = {
+      text: f.text.value,
+      title: f.title.value,
+      entry_date: f.entry_date.value,
+      date_approx: f.date_approx.checked,
+      files,
+      timer: setTimeout(() => {
+        heldDraft = null;
+        document.getElementById("pin-unlock-status").textContent = PIN_CHANGED_MESSAGE;
+      }, DRAFT_HOLD_MS),
+    };
+  }
+
+  function pinChangedElsewhere() {
+    if (cryptoKey) {
+      holdDraft();
+      lockNow();
+    }
+    document.getElementById("pin-unlock-status").textContent = heldDraft
+      ? `${PIN_CHANGED_MESSAGE} What you were writing is kept here until then.`
+      : PIN_CHANGED_MESSAGE;
+  }
+
+  // After an unlock: put a held entry back in the composer, ready to save.
+  function restoreHeldDraft() {
+    if (!heldDraft) return;
+    const draft = heldDraft;
+    dropHeldDraft();
+    openComposer();
+    const f = document.getElementById("entry-form");
+    f.text.value = draft.text;
+    f.title.value = draft.title;
+    f.entry_date.value = draft.entry_date || f.entry_date.value;
+    f.date_approx.checked = draft.date_approx;
+    if (draft.files.length) addToTray(draft.files);
+    entryStatus.textContent = "Here's what you were writing. It isn't saved yet; press Save privately to save it under your new PIN.";
   }
 
   // For loads: a failed response throws, so the caller can say so. Parsing an
@@ -150,7 +231,7 @@
 
   class StaleLoad extends Error {}
   function assertCurrent(gen) {
-    if (gen !== vaultGeneration) throw new StaleLoad();
+    if (gen !== vaultGeneration || !cryptoKey) throw new StaleLoad();
   }
 
   // ---------- Loading and showing decrypted data ----------
@@ -679,6 +760,7 @@
     showView("unlocked");
     scheduleAutoLock();
     await loadVault();
+    if (cryptoKey) restoreHeldDraft();
   }
 
   // Never throws. A failure shows the error state with a retry button; the
@@ -695,7 +777,7 @@
       state.photos = photos;
       await loadEntries(gen);
     } catch (e) {
-      if (e instanceof StaleLoad || (e && e.message === "not authenticated")) return;
+      if (e instanceof StaleLoad || e instanceof PinChanged || (e && e.message === "not authenticated")) return;
       setEntriesState("error");
     }
   }
@@ -873,6 +955,7 @@
       }
       if (!res.ok) throw new Error("rekey failed");
       cryptoKey = newKey;
+      vaultSalt = newSalt;
       form.reset();
       changePinStrength.textContent = "";
       document.getElementById("short-pin-notice").hidden = true;
@@ -880,7 +963,7 @@
       status.textContent = `Done. Your PIN is changed and everything (${plural(entries.length, "note")}, ${plural(photos.length, "photo")}) is saved under it. Write the new PIN down.`;
       scheduleAutoLock();
     } catch (e) {
-      if (e && e.message === "not authenticated") return;
+      if (e instanceof PinChanged || (e && e.message === "not authenticated")) return;
       status.textContent = e && e.name === "OperationError"
         ? "One of your notes couldn't be read with the current PIN, so nothing was changed."
         : "Couldn't change the PIN right now. Nothing was changed.";
@@ -927,9 +1010,9 @@
     }
   }
 
-  async function storeKeyCheck(key) {
+  async function storeKeyCheck(key, salt) {
     const blob = await EvidenceCrypto.makeKeyCheck(key);
-    const res = await api("/api/evidence/key-check", { method: "PUT", body: JSON.stringify(blob) });
+    const res = await api("/api/evidence/key-check", { method: "PUT", body: JSON.stringify(blob), vaultSalt: salt });
     if (res.ok) return true;
     if (res.status === 409) {
       // Another tab stored one first; it is now the authority.
@@ -948,7 +1031,7 @@
     const decrypted = await tryDecryptSavedData(key);
     if (decrypted === false) return "wrong";
     if (decrypted === true) {
-      await storeKeyCheck(key).catch(() => {}); // verified already; backfill is best-effort
+      await storeKeyCheck(key, saltData.salt).catch(() => {}); // verified already; backfill is best-effort
       return "ok";
     }
 
@@ -959,7 +1042,7 @@
     const matches = pendingConfirmPin === pin;
     pendingConfirmPin = null;
     if (!matches) return "mismatch";
-    return (await storeKeyCheck(key)) ? "ok" : "wrong";
+    return (await storeKeyCheck(key, saltData.salt)) ? "ok" : "wrong";
   }
 
   document.getElementById("pin-setup-form").addEventListener("submit", async (event) => {
@@ -995,6 +1078,7 @@
       }
       if (!res.ok) throw new Error("salt not saved");
       cryptoKey = key;
+      vaultSalt = salt;
       form.reset();
       pinStrengthHint.textContent = "";
       status.textContent = "";
@@ -1036,10 +1120,13 @@
         return;
       }
       cryptoKey = key;
+      vaultSalt = data.salt;
       status.textContent = "";
       await enterUnlocked(pin.length);
     } catch (e) {
       cryptoKey = null;
+      vaultSalt = null;
+      if (e instanceof PinChanged) return; // the message is already showing
       status.textContent = "Unable to unlock right now.";
     } finally {
       setBusy(form, false);
@@ -1277,12 +1364,16 @@
         if (!res.ok) throw new Error("not saved");
         entryId = (await res.json()).id;
       } catch (e) {
-        if (e && e.message === "not authenticated") return;
+        if (e instanceof PinChanged || (e && e.message === "not authenticated")) return;
         status.textContent = "Unable to save this entry right now. Nothing was saved, and what you wrote is still here.";
         return;
       }
       setVaultEmpty(false);
+      // The text is saved now. If the PIN changes while the photos upload,
+      // holding the draft would bring back text that's already saved.
+      entryTextSaved = true;
       const failed = cleaned.length ? await uploadPhotos(entryId, cleaned, status) : 0;
+      entryTextSaved = false;
       resetComposer();
       closeComposer();
       try {

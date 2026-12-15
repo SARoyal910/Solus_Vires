@@ -140,7 +140,7 @@ const keyCheck = (page) => page.evaluate(async () => (await (await fetch("/api/e
     await fetch("/api/evidence/salt", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ salt }) });
     const key = await EvidenceCrypto.deriveKey(pin, salt);
     const blob = await EvidenceCrypto.encryptJSON(key, { entry_date: "2026-09-01", text: "saved before the upgrade" });
-    await fetch("/api/evidence/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(blob) });
+    await fetch("/api/evidence/entries", { method: "POST", headers: { "Content-Type": "application/json", "X-Vault-Salt": salt }, body: JSON.stringify(blob) });
   }, PIN);
   await page.goto(`${BASE}/log.html`);
   await waitFor(page, () => visible(page, "pin-unlock-view"));

@@ -129,6 +129,21 @@ def login(client: TestClient, username: str, password: str = PASSWORD, ip: str |
     return client.post("/api/auth/login", json={"username": username, "password": password}, headers=headers)
 
 
+TEST_SALT = "c2FsdA"
+
+
+def with_pin(client: TestClient, salt: str = TEST_SALT, key_check: dict | None = None) -> TestClient:
+    """Sets the account's notes PIN salt and, like the browser, sends it with every request.
+
+    Vault writes are refused unless X-Vault-Salt names the current salt
+    (core/vault_key.py), so a test that saves anything needs this first.
+    """
+    body = {"salt": salt, **({"key_check": key_check} if key_check else {})}
+    assert client.put("/api/evidence/salt", json=body).status_code == 200
+    client.headers["X-Vault-Salt"] = salt
+    return client
+
+
 def register_and_login(username: str) -> TestClient:
     """Returns a fresh client holding a logged-in session for a new account."""
     client = make_client()

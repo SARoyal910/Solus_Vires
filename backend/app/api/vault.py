@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..core.db import get_db
 from ..core.security import get_current_user
+from ..core.vault_key import require_current_vault_key
 from ..models.auth import User
 from ..models.vault import EvidenceAttachment
 from ..schemas.evidence import EncryptedBlob
@@ -56,7 +57,7 @@ async def get_safety_plan(
 async def put_safety_plan(
     payload: EncryptedBlob,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_current_vault_key),
 ) -> SafetyPlanResponse:
     plan = service.upsert_safety_plan(db, user, payload)
     return SafetyPlanResponse(ciphertext=plan.ciphertext, iv=plan.iv, updated_at=plan.updated_at)
@@ -83,7 +84,7 @@ async def list_attachments(
 async def create_attachment(
     payload: AttachmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_current_vault_key),
 ) -> AttachmentInfo:
     return _info(service.create_attachment(db, user, payload))
 
@@ -127,7 +128,7 @@ async def stage_rekeyed_attachment(
 async def rekey(
     payload: RekeyRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_current_vault_key),
 ) -> RekeyResponse:
     """Swaps every note, photo, the profile and the plan to the new PIN at once."""
     entries, attachments = service.rekey(db, user, payload)

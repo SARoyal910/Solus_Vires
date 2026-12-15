@@ -13,7 +13,7 @@ from app.core.db import SessionLocal
 from app.models.vault import EvidenceAttachment, SafetyPlan
 from app.schemas.vault import MAX_ATTACHMENT_CIPHERTEXT_BYTES
 from app.services import vault as vault_service
-from conftest import PASSWORD, register_and_login
+from conftest import PASSWORD, register_and_login, with_pin
 
 BLOB = {"ciphertext": "b3BhcXVl", "iv": "aXYxMjM0NTY3ODkw"}
 
@@ -41,8 +41,8 @@ def test_vault_routes_require_login(client):
 
 
 def test_safety_plan_round_trips_and_is_per_user():
-    a = register_and_login("survivor_a")
-    b = register_and_login("survivor_b")
+    a = with_pin(register_and_login("survivor_a"))
+    b = with_pin(register_and_login("survivor_b"))
     assert a.get("/api/evidence/safety-plan").json() is None
     assert a.put("/api/evidence/safety-plan", json=BLOB).status_code == 200
     assert a.get("/api/evidence/safety-plan").json()["ciphertext"] == BLOB["ciphertext"]
@@ -55,13 +55,13 @@ def test_safety_plan_round_trips_and_is_per_user():
 
 
 def test_vault_responses_are_never_cached():
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     assert a.get("/api/evidence/safety-plan").headers["cache-control"] == "no-store"
     assert a.get("/api/evidence/attachments").headers["cache-control"] == "no-store"
 
 
 def test_attachment_round_trip_stores_bytes_and_lists_without_the_image():
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     entry_id = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     body = attachment(entry_id, size=3000)
     created = a.post("/api/evidence/attachments", json=body)
@@ -81,7 +81,7 @@ def test_attachment_round_trip_stores_bytes_and_lists_without_the_image():
 
 
 def test_attachment_size_cap_is_5_mb():
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     entry_id = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     at_cap = a.post("/api/evidence/attachments", json=attachment(entry_id, MAX_ATTACHMENT_CIPHERTEXT_BYTES))
     assert at_cap.status_code == 200
@@ -91,15 +91,15 @@ def test_attachment_size_cap_is_5_mb():
 
 
 def test_attachment_rejects_non_base64():
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     entry_id = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     bad = {**attachment(entry_id), "ciphertext": "not base64!"}
     assert a.post("/api/evidence/attachments", json=bad).status_code == 422
 
 
 def test_attachments_are_invisible_and_untouchable_to_other_users():
-    a = register_and_login("survivor_a")
-    b = register_and_login("survivor_b")
+    a = with_pin(register_and_login("survivor_a"))
+    b = with_pin(register_and_login("survivor_b"))
     entry_id = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     att_id = a.post("/api/evidence/attachments", json=attachment(entry_id)).json()["id"]
 
@@ -115,7 +115,7 @@ def test_attachments_are_invisible_and_untouchable_to_other_users():
 
 
 def test_deleting_a_note_deletes_its_attachments():
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     keep = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     gone = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     a.post("/api/evidence/attachments", json=attachment(keep))
@@ -126,7 +126,7 @@ def test_deleting_a_note_deletes_its_attachments():
 
 
 def test_account_deletion_removes_plan_and_attachments():
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     entry_id = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     a.post("/api/evidence/attachments", json=attachment(entry_id))
     a.put("/api/evidence/safety-plan", json=BLOB)
@@ -137,7 +137,7 @@ def test_account_deletion_removes_plan_and_attachments():
 
 def test_per_account_photo_limit(monkeypatch):
     monkeypatch.setattr(vault_service, "MAX_ATTACHMENTS_PER_USER", 2)
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     entry_id = a.post("/api/evidence/entries", json=BLOB).json()["id"]
     assert a.post("/api/evidence/attachments", json=attachment(entry_id)).status_code == 200
     assert a.post("/api/evidence/attachments", json=attachment(entry_id)).status_code == 200

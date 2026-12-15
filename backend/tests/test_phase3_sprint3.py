@@ -10,7 +10,7 @@ from sqlalchemy import text
 from app.core import attestation
 from app.core.db import engine
 from app.services.checkin import CheckinService
-from conftest import register_and_login
+from conftest import register_and_login, with_pin
 
 SEED = base64.urlsafe_b64encode(b"\x42" * 32).decode()
 BLOB = {"ciphertext": "b3BhcXVl", "iv": "aXYxMjM0NTY3ODkw"}
@@ -27,7 +27,7 @@ def _on(settings_env):
 
 def test_every_save_is_attested_and_verifies_against_the_published_key(settings_env):
     _on(settings_env)
-    c = register_and_login("attested")
+    c = with_pin(register_and_login("attested"))
     key = c.get("/api/evidence/attestation-key").json()
     assert key["enabled"] and key["algorithm"] == "Ed25519" and len(base64.b64decode(key["public_key"])) == 32
 
@@ -62,8 +62,7 @@ def test_every_save_is_attested_and_verifies_against_the_published_key(settings_
 
 def test_edits_and_pin_changes_chain_to_the_first_attestation(settings_env):
     _on(settings_env)
-    c = register_and_login("chained")
-    c.put("/api/evidence/salt", json={"salt": "c2FsdA", "key_check": KEY_CHECK})
+    c = with_pin(register_and_login("chained"), key_check=KEY_CHECK)
     entry = c.post("/api/evidence/entries", json=BLOB).json()
     c.put(f"/api/evidence/entries/{entry['id']}", json={**BLOB, "ciphertext": "ZWRpdGVk"})
     rekey_id = uuid.uuid4()
@@ -83,7 +82,7 @@ def test_edits_and_pin_changes_chain_to_the_first_attestation(settings_env):
 def test_attestations_are_per_account_and_off_without_a_key(settings_env):
     settings_env(ATTESTATION_PRIVATE_KEY=None)
     attestation._private_key.cache_clear()
-    a = register_and_login("survivor_a")
+    a = with_pin(register_and_login("survivor_a"))
     assert a.get("/api/evidence/attestation-key").json() == {
         "enabled": False, "key_id": None, "public_key": None, "algorithm": "Ed25519",
         "message_format": "solusvires-attest-v1|<kind>|<item id>|<sha256 hex of ciphertext>|<attested_at ISO 8601>",
@@ -92,8 +91,8 @@ def test_attestations_are_per_account_and_off_without_a_key(settings_env):
     assert a.get("/api/evidence/attestations").json() == []
     _on(settings_env)
     a.post("/api/evidence/entries", json=BLOB)
-    b = register_and_login("survivor_b")
-    b.post("/api/evidence/entries", json=BLOB)
+    b = with_pin(register_and_login("survivor_b"))
+    assert b.post("/api/evidence/entries", json=BLOB).status_code == 200
     assert len(a.get("/api/evidence/attestations").json()) == 1
     assert len(b.get("/api/evidence/attestations").json()) == 1
     assert a.get("/api/evidence/attestations").headers["cache-control"] == "no-store"
@@ -101,8 +100,8 @@ def test_attestations_are_per_account_and_off_without_a_key(settings_env):
 
 def test_attestation_rows_hold_hashes_only_and_die_with_the_account(settings_env):
     _on(settings_env)
-    c = register_and_login("hashed")
-    c.post("/api/evidence/entries", json={"ciphertext": "c2VjcmV0", "iv": BLOB["iv"]})
+    c = with_pin(register_and_login("hashed"))
+    assert c.post("/api/evidence/entries", json={"ciphertext": "c2VjcmV0", "iv": BLOB["iv"]}).status_code == 200
     with engine.connect() as conn:
         dump = str(conn.execute(text("SELECT * FROM evidence_attestations")).fetchall())
     assert "c2VjcmV0" not in dump

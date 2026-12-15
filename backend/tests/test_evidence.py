@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from app.core.db import SessionLocal
 from app.models.checkin import TrustedContact
 from app.models.evidence import EvidenceEntry
-from conftest import PASSWORD, register_and_login
+from conftest import PASSWORD, register_and_login, with_pin
 
 BLOB = {"ciphertext": "b3BhcXVl", "iv": "aXYxMjM0NTY3ODkw"}
 
@@ -21,8 +21,8 @@ def test_salt_can_only_be_set_once():
 
 
 def test_entries_are_invisible_and_untouchable_to_other_users():
-    a = register_and_login("survivor_a")
-    b = register_and_login("survivor_b")
+    a = with_pin(register_and_login("survivor_a"))
+    b = with_pin(register_and_login("survivor_b"))
 
     entry_id = a.post("/api/evidence/entries", json=BLOB).json()["id"]
 
@@ -33,16 +33,16 @@ def test_entries_are_invisible_and_untouchable_to_other_users():
 
 
 def test_case_profile_is_per_user():
-    a = register_and_login("survivor_a")
-    b = register_and_login("survivor_b")
+    a = with_pin(register_and_login("survivor_a"))
+    b = with_pin(register_and_login("survivor_b"))
     a.put("/api/evidence/case-profile", json=BLOB)
     assert b.get("/api/evidence/case-profile").json() is None
     assert a.get("/api/evidence/case-profile").json()["ciphertext"] == BLOB["ciphertext"]
 
 
 def test_account_deletion_removes_everything():
-    a = register_and_login("survivor_a")
-    a.post("/api/evidence/entries", json=BLOB)
+    a = with_pin(register_and_login("survivor_a"))
+    assert a.post("/api/evidence/entries", json=BLOB).status_code == 200
     a.post("/api/checkin/contacts", json={"nickname": "Jo", "contact_email": "jo@example.com"})
 
     assert a.post("/api/auth/delete-account", json={"password": PASSWORD}).status_code == 200
@@ -66,6 +66,7 @@ def test_key_check_backfill_is_write_once():
     assert a.put("/api/evidence/key-check", json=KEY_CHECK).status_code == 409  # no PIN yet
 
     a.put("/api/evidence/salt", json={"salt": "c2FsdA"})  # legacy setup, no key-check
+    a.headers["X-Vault-Salt"] = "c2FsdA"
     assert a.get("/api/evidence/salt").json()["key_check"] is None
 
     assert a.put("/api/evidence/key-check", json=KEY_CHECK).status_code == 200

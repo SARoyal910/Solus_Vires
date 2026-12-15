@@ -156,7 +156,7 @@ const undatedStatus = await page.evaluate(async (pin) => {
   const salt = (await (await fetch("/api/evidence/salt")).json()).salt;
   const key = await EvidenceCrypto.deriveKey(pin, salt);
   const blob = await EvidenceCrypto.encryptJSON(key, { entry_date: "", text: "No date on this one." });
-  return (await fetch("/api/evidence/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(blob) })).status;
+  return (await fetch("/api/evidence/entries", { method: "POST", headers: { "Content-Type": "application/json", "X-Vault-Salt": salt }, body: JSON.stringify(blob) })).status;
 }, PIN);
 check("fixture: an undated note is stored", undatedStatus === 200, String(undatedStatus));
 await click("lock-now-btn");

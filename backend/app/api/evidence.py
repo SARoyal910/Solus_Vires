@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from ..core import attestation
 from ..core.db import get_db
 from ..core.security import get_current_user
+from ..core.vault_key import require_current_vault_key
 from ..models.auth import User
 from ..schemas.evidence import (
     AttestationKeyResponse,
@@ -43,7 +44,7 @@ async def set_salt(
 async def set_key_check(
     payload: KeyCheck,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_current_vault_key),
 ) -> SaltResponse:
     service.set_key_check(db, user, payload)
     return SaltResponse(salt=user.evidence_salt, key_check=service.get_key_check(user))
@@ -63,7 +64,7 @@ async def get_case_profile(
 async def put_case_profile(
     payload: EncryptedBlob,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_current_vault_key),
 ) -> CaseProfileResponse:
     profile = service.upsert_case_profile(db, user, payload)
     return CaseProfileResponse(ciphertext=profile.ciphertext, iv=profile.iv, updated_at=profile.updated_at)
@@ -86,7 +87,7 @@ async def list_entries(
 async def create_entry(
     payload: EncryptedBlob,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_current_vault_key),
 ) -> EvidenceEntryResponse:
     entry = service.create_entry(db, user, payload)
     return EvidenceEntryResponse(
@@ -99,7 +100,7 @@ async def update_entry(
     entry_id: uuid.UUID,
     payload: EncryptedBlob,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_current_vault_key),
 ) -> EvidenceEntryResponse:
     entry = service.update_entry(db, user, entry_id, payload)
     return EvidenceEntryResponse(

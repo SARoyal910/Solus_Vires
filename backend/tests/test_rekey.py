@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core.db import SessionLocal
 from app.models.vault import EvidenceAttachment
 from app.services.checkin import CheckinService
-from conftest import register_and_login
+from conftest import register_and_login, with_pin
 
 OLD = {"ciphertext": "b2xk", "iv": "aXYxMjM0NTY3ODkw"}
 NEW_IV = "aXYyMjM0NTY3ODkw"
@@ -17,8 +17,7 @@ KEY_CHECK = {"ciphertext": "a2V5Y2hlY2s", "iv": "aXYzMjM0NTY3ODkw"}
 
 def _vault(name="survivor_a", photos=2):
     """An account with a PIN, two notes, a profile, a plan and `photos` attachments on the first note."""
-    c = register_and_login(name)
-    assert c.put("/api/evidence/salt", json={"salt": "c2FsdA", "key_check": KEY_CHECK}).status_code == 200
+    c = with_pin(register_and_login(name), key_check=KEY_CHECK)
     e1 = c.post("/api/evidence/entries", json=OLD).json()["id"]
     e2 = c.post("/api/evidence/entries", json=OLD).json()["id"]
     c.put("/api/evidence/case-profile", json=OLD)
@@ -116,8 +115,7 @@ def test_the_request_must_cover_exactly_the_current_vault():
     # A note missing.
     assert c.post("/api/evidence/rekey", json=_request(entries[:1], [], rekey_id)).status_code == 409
     # A note that isn't ours.
-    other = register_and_login("survivor_b")
-    other.put("/api/evidence/salt", json={"salt": "c2FsdA", "key_check": KEY_CHECK})
+    other = with_pin(register_and_login("survivor_b"), key_check=KEY_CHECK)
     foreign = other.post("/api/evidence/entries", json=OLD).json()["id"]
     assert c.post("/api/evidence/rekey", json=_request(entries + [foreign], [], rekey_id)).status_code == 409
     # A note added from another device after the client read the list.
