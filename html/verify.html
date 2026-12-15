@@ -85,7 +85,7 @@
       <div class="grid two">
         <article class="card">
           <h2>The statement</h2>
-          <p>Each time a note, photo, profile or safety plan is saved, the server computes the SHA-256 fingerprint of the encrypted data it received and signs this text with an Ed25519 key:</p>
+          <p>Each time a note, photo, the details about the person causing harm, or the safety plan is saved, the server computes the SHA-256 fingerprint of the encrypted data it received and signs this text with an Ed25519 key:</p>
           <p class="export-mono">solusvires-attest-v1|&lt;kind&gt;|&lt;item id&gt;|&lt;sha256 of ciphertext&gt;|&lt;time&gt;</p>
           <p>The time is UTC in ISO 8601 form with a <code>+00:00</code> offset. The page rebuilds that text from the file and checks the signature with the public key.</p>
         </article>

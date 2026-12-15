@@ -121,6 +121,11 @@
     };
   }
 
+  // Written for whoever reads the copy (an advocate, a lawyer, a court), so
+  // third person, where the Notes page speaks to the survivor directly.
+  const PROFILE_TITLE = "The person causing harm";
+  const PROFILE_FIELDS = [["name", "Name(s) they use"], ["relationship", "Relationship to me"], ["notes", "Other details"]];
+
   function buildModel({ profile, plan, entries, exportedAt, attestations, attestationKey }) {
     const sorted = [...(entries || [])]
       .filter((e) => e && !e.unreadable)
@@ -207,10 +212,13 @@
     ];
     if (model.unreadable) out.push(`${model.unreadable} entr${model.unreadable === 1 ? "y" : "ies"} could not be read with this PIN and are not included.`, "");
     if (model.profile) {
-      out.push("PRIVATE PROFILE", "---------------");
-      if (model.profile.name) out.push(`Name or names used: ${model.profile.name}`);
-      if (model.profile.relationship) out.push(`Relationship: ${model.profile.relationship}`);
-      if (model.profile.notes) out.push("Notes:", ...model.profile.notes.split("\n").map((l) => `  ${l}`));
+      out.push(PROFILE_TITLE.toUpperCase(), "-".repeat(PROFILE_TITLE.length));
+      for (const [key, label] of PROFILE_FIELDS) {
+        const value = model.profile[key];
+        if (!value) continue;
+        if (value.includes("\n")) out.push(`${label}:`, ...value.split("\n").map((l) => `  ${l}`));
+        else out.push(`${label}: ${value}`);
+      }
       out.push("");
     }
     if (model.plan) out.push("SAFETY PLAN", "-----------", ...planLines(model.plan));
@@ -257,9 +265,10 @@
 
     if (model.profile) {
       const s = el("section", "export-section");
-      s.append(el("h2", null, "Private profile"));
+      s.append(el("h2", null, PROFILE_TITLE));
       const dl = el("dl");
-      for (const [label, value] of [["Name or names used", model.profile.name], ["Relationship", model.profile.relationship], ["Notes", model.profile.notes]]) {
+      for (const [key, label] of PROFILE_FIELDS) {
+        const value = model.profile[key];
         if (!value) continue;
         dl.append(el("dt", null, label), el("dd", null, value));
       }

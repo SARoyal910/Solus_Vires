@@ -63,7 +63,9 @@ test("entries come out oldest first, dated in words and ISO, with saved times", 
 
 test("export includes the profile, the filled-in safety plan, and photo details", () => {
   const text = X.toText(X.buildModel(data));
-  assert.match(text, /Name or names used: J\./);
+  assert.match(text, /THE PERSON CAUSING HARM/);
+  assert.match(text, /Name\(s\) they use: J\./);
+  assert.match(text, /Relationship to me: ex-partner/);
   assert.match(text, /SAFETY PLAN/);
   assert.match(text, /blue kettle/);
   assert.match(text, /\[x\] ID or driver's license/);
@@ -71,13 +73,14 @@ test("export includes the profile, the filled-in safety plan, and photo details"
   assert.match(text, /screenshot\.png, taken 2026-09-20 22:01/);
   const box = new Node("div");
   X.renderInto(box, X.buildModel(data), fakeDoc);
+  assert.match(box.textContent, /The person causing harm/);
   assert.match(box.textContent, /Safety plan/);
   assert.match(box.textContent, /screenshot\.png/);
 });
 
 test("an empty plan or profile is left out rather than printed blank", () => {
   const text = X.toText(X.buildModel({ ...data, profile: { name: "", relationship: "", notes: "" }, plan: { fields: { other: "  " }, checklist: {} } }));
-  assert.doesNotMatch(text, /PRIVATE PROFILE/);
+  assert.doesNotMatch(text, /PERSON CAUSING HARM/);
   assert.doesNotMatch(text, /SAFETY PLAN/);
 });
 

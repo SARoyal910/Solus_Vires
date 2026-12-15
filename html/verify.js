@@ -122,7 +122,7 @@
     document.getElementById("key-public").textContent = outcome.key.public_key || "";
     const card = document.getElementById("results-card");
     card.hidden = false;
-    const kinds = { entry: "Note", attachment: "Photo", profile: "Private profile", plan: "Safety plan" };
+    const kinds = { entry: "Note", attachment: "Photo", profile: "The person causing harm", plan: "Safety plan" };
     document.getElementById("results-summary").textContent = outcome.allOk
       ? `All ${outcome.results.length} items check out${outcome.pinUsed ? ", including the text" : " (signatures and fingerprints; no PIN given, so the text was not compared)"}.`
       : `${outcome.results.filter((r) => !r.ok).length} of ${outcome.results.length} items have a problem. Read each one below.`;
