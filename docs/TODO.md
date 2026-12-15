@@ -17,9 +17,10 @@ Engineering and content work is tracked ticket by ticket in `docs/PHASE2_PLAN.md
 - [ ] Re-run `scripts/loadtest.sh` on a droplet-sized VM (or the staging box) so `docs/SCALE.md` §2.2 has production-shaped numbers
 - [ ] Fill the `[ ]` blanks in `docs/INVESTOR_PACK.md` from UptimeRobot, Healthchecks, the restore table and the canary log; it needs about four green canary weeks first
 
-**Phase 3 Sprints 1–3 (built 2026-10-07 on the Mac, not yet deployed; `docs/PHASE3_PLAN.md`)**
+**Phase 3 Sprints 1–3 (built and keys set 2026-10-07, live before 2026-12-14; `docs/PHASE3_PLAN.md`)**
 - [x] Deploy: migrations 0009–0012 (Phase 3 code was live before 2026-12-14: the droplet ran `0eb4f11`, which includes it, and the live notes page shows Change PIN)
-- [ ] Generate and add to `.env` (same one-liner for each, in `.env.example`): `CONTACT_NOTE_KEY` (message to contacts), `ATTESTATION_PRIVATE_KEY` (signed exports). Both features are off until set. Keep a record of the attestation public key per year. (Not confirmed either way.)
+- [x] `ATTESTATION_PRIVATE_KEY` (signed exports) is set: on 2026-12-15 `https://solusvires.com/api/evidence/attestation-key` reported `enabled: true`, key id `d81f9115`, the key recorded in `docs/RUNBOOK.md` "Attestation keys" (in use since 2026-10-07)
+- [x] `CONTACT_NOTE_KEY` (message to contacts) set 2026-10-07, per the same runbook record. Never rotate it: a new key makes every saved message unreadable. (No public check exists; the Check-ins page saying "Messages to contacts aren't switched on" would mean it is missing.)
 - [ ] Send `watched-phone.html`, the alert landing block on `checkin-invite.html`, the contact-note card and `help-someone.html` to the advocacy reviewer with the packet; `for-advocates.html`, `verify.html` and the export's "How to verify" wording to counsel.
 - [ ] Decide `INACTIVE_ACCOUNT_RETENTION_DAYS` with counsel; until then leave it 0 and the privacy page as is.
 - [ ] P3-J6 (Argon2id in the browser) is deferred on purpose; see its row in the plan.
